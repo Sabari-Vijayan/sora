@@ -15,8 +15,8 @@ release-ready.
 - **Automated checks:** `flutter analyze` and `flutter test` pass. The release
   APK build was interrupted by a development-session restart; no APK was
   produced.
-- **Version control:** the repository is being prepared for its initial Git
-  commit; there is no earlier commit history to recover.
+- **Version control:** an initial Git commit is present; there is no earlier
+  commit history to recover.
 - **Model choice:** the bundled English Zipformer int8 profile is provisional;
   Phase 0 has not established that it is the right model.
 - **Runtime design:** Android-only, local network and on-device storage/inference;
