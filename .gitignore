@@ -1,0 +1,75 @@
+# Flutter / Dart generated files
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Per-checkout Flutter SDK pin (FVM)
+.fvm/flutter_sdk
+
+# Android local configuration, caches, and outputs
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/captures/
+android/key.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.jks
+*.keystore
+*.hprof
+
+# Python / Phase 0 local work
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+phase0/.venv/
+phase0/input/
+phase0/output/
+
+# Local recordings, session data, and databases
+*.wav
+*.pcm
+*.m4a
+*.mp3
+*.flac
+*.ogg
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+secrets/
+
+# IDE and operating-system files
+.idea/
+.fleet/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# The app includes only the quantized Zipformer files explicitly listed below.
+# Keep bulky experimental models, archives, and sample audio out of Git.
+models/*
+!models/sherpa-onnx-zipformer-en-2023-06-26/
+models/sherpa-onnx-zipformer-en-2023-06-26/*
+!models/sherpa-onnx-zipformer-en-2023-06-26/README.md
+!models/sherpa-onnx-zipformer-en-2023-06-26/tokens.txt
+!models/sherpa-onnx-zipformer-en-2023-06-26/encoder-epoch-99-avg-1.int8.onnx
+!models/sherpa-onnx-zipformer-en-2023-06-26/decoder-epoch-99-avg-1.int8.onnx
+!models/sherpa-onnx-zipformer-en-2023-06-26/joiner-epoch-99-avg-1.int8.onnx
