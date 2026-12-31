@@ -10,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'src/chunk_uploader.dart';
+import 'src/app_profile.dart';
 import 'src/capture_service.dart';
 import 'src/design_system.dart';
 import 'src/local_network.dart';
@@ -52,7 +53,549 @@ class ConversationCaptureApp extends StatelessWidget {
           );
         },
       ),
-      home: const WelcomeScreen(),
+      home: const AppEntryScreen(),
+    );
+  }
+}
+
+class AppEntryScreen extends StatefulWidget {
+  const AppEntryScreen({super.key});
+
+  @override
+  State<AppEntryScreen> createState() => _AppEntryScreenState();
+}
+
+class _AppEntryScreenState extends State<AppEntryScreen> {
+  final _profiles = AppProfileStore();
+  AppProfile? _profile;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final profile = await _profiles.load();
+    if (!mounted) return;
+    setState(() {
+      _profile = profile?.onboardingComplete == true ? profile : null;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: Hearthstone.cocoa),
+        ),
+      );
+    }
+    final profile = _profile;
+    if (profile == null) {
+      return OnboardingScreen(
+        onComplete: (completed) => setState(() => _profile = completed),
+      );
+    }
+    return WelcomeScreen(profile: profile);
+  }
+}
+
+enum _OnboardingStep { welcome, profile, language, permissions, setup, done }
+
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({required this.onComplete, super.key});
+
+  final ValueChanged<AppProfile> onComplete;
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  final _name = TextEditingController();
+  final _profiles = AppProfileStore();
+  _OnboardingStep _step = _OnboardingStep.welcome;
+  String _language = 'en';
+  bool _permissionReady = false;
+  bool _preparing = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: HearthstonePage(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 18,
+                backgroundColor: Hearthstone.cocoa,
+                child: Icon(Icons.graphic_eq, color: Colors.white),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Getting started',
+                style: TextStyle(
+                  color: Hearthstone.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              if (_step != _OnboardingStep.welcome &&
+                  _step != _OnboardingStep.done)
+                Text(
+                  '${_step.index} of 4',
+                  style: const TextStyle(
+                    color: Hearthstone.muted,
+                    fontSize: 13,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0.04, 0),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(key: ValueKey(_step), child: _stepView()),
+            ),
+          ),
+          _actionBar(),
+        ],
+      ),
+    ),
+  );
+
+  Widget _stepView() => switch (_step) {
+    _OnboardingStep.welcome => _welcomeStep(),
+    _OnboardingStep.profile => _profileStep(),
+    _OnboardingStep.language => _languageStep(),
+    _OnboardingStep.permissions => _permissionsStep(),
+    _OnboardingStep.setup => _setupStep(),
+    _OnboardingStep.done => _doneStep(),
+  };
+
+  Widget _welcomeStep() => ListView(
+    key: const ValueKey('onboarding-welcome'),
+    children: [
+      const SizedBox(height: 32),
+      const Text(
+        'Make space for every voice.',
+        style: TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 34,
+          height: 1.08,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 14),
+      const Text(
+        'Conversation Capture keeps recordings private and turns them into clear, speaker-labelled transcripts.',
+        style: TextStyle(color: Hearthstone.muted, fontSize: 17, height: 1.5),
+      ),
+      const SizedBox(height: 32),
+      const HearthstoneCard(
+        color: Hearthstone.sageContainer,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.lock_rounded, color: Hearthstone.sageInk, size: 28),
+            SizedBox(height: 12),
+            Text(
+              'Private by design',
+              style: TextStyle(
+                color: Hearthstone.sageInk,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: 6),
+            Text(
+              'Audio and transcripts stay on your phones. There is no account or cloud upload.',
+              style: TextStyle(color: Hearthstone.sageInk, height: 1.45),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _profileStep() => ListView(
+    key: const ValueKey('onboarding-profile'),
+    children: [
+      const SizedBox(height: 24),
+      const Text(
+        'What should we call you?',
+        style: TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 10),
+      const Text(
+        'Your name is used to label your voice in transcripts.',
+        style: TextStyle(color: Hearthstone.muted, fontSize: 16, height: 1.5),
+      ),
+      const SizedBox(height: 28),
+      TextField(
+        controller: _name,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(
+          labelText: 'Your name',
+          hintText: 'For example, Maya Chen',
+        ),
+      ),
+    ],
+  );
+
+  Widget _languageStep() => ListView(
+    key: const ValueKey('onboarding-language'),
+    children: [
+      const SizedBox(height: 24),
+      const Text(
+        'Choose a recognition language.',
+        style: TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 10),
+      const Text(
+        'This version is ready for English. More languages can be added later.',
+        style: TextStyle(color: Hearthstone.muted, fontSize: 16, height: 1.5),
+      ),
+      const SizedBox(height: 24),
+      DropdownButtonFormField<String>(
+        initialValue: _language,
+        decoration: const InputDecoration(
+          labelText: 'Recognition language',
+          helperText: 'English · Ready to use',
+        ),
+        items: const [DropdownMenuItem(value: 'en', child: Text('English'))],
+        onChanged: (value) {
+          if (value != null) setState(() => _language = value);
+        },
+      ),
+      const SizedBox(height: 12),
+      const HearthstoneCard(
+        color: Hearthstone.surfaceLow,
+        child: Row(
+          children: [
+            Icon(Icons.language, color: Hearthstone.muted),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Recognition language can be changed later when another local model is available.',
+                style: TextStyle(color: Hearthstone.muted, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _permissionsStep() => ListView(
+    key: const ValueKey('onboarding-permissions'),
+    children: [
+      const SizedBox(height: 24),
+      const Text(
+        'Give the microphone a safe start.',
+        style: TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 10),
+      const Text(
+        'We need microphone and notification access so recording is visible and can continue when the screen is locked.',
+        style: TextStyle(color: Hearthstone.muted, fontSize: 16, height: 1.5),
+      ),
+      const SizedBox(height: 24),
+      HearthstoneCard(
+        color: _permissionReady
+            ? Hearthstone.sageContainer
+            : Hearthstone.surfaceLow,
+        child: Row(
+          children: [
+            Icon(
+              _permissionReady ? Icons.check_circle : Icons.mic,
+              color: _permissionReady ? Hearthstone.sageInk : Hearthstone.cocoa,
+              size: 28,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _permissionReady
+                    ? 'Permissions are ready.'
+                    : 'The microphone stays off until you explicitly start recording.',
+                style: TextStyle(
+                  color: _permissionReady
+                      ? Hearthstone.sageInk
+                      : Hearthstone.muted,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 14),
+        Text(_error!, style: const TextStyle(color: Hearthstone.terracotta)),
+      ],
+      const SizedBox(height: 18),
+      OutlinedButton.icon(
+        onPressed: _requestPermissions,
+        icon: const Icon(Icons.verified_user),
+        label: Text(
+          _permissionReady ? 'Check again' : 'Allow microphone access',
+        ),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(50),
+          shape: const StadiumBorder(),
+        ),
+      ),
+    ],
+  );
+
+  Widget _setupStep() => ListView(
+    key: const ValueKey('onboarding-setup'),
+    children: [
+      const SizedBox(height: 24),
+      const Text(
+        'Prepare private transcription.',
+        style: TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 10),
+      const Text(
+        'Conversation Capture will unpack and verify TinyASR on this phone before recording is enabled.',
+        style: TextStyle(color: Hearthstone.muted, fontSize: 16, height: 1.5),
+      ),
+      const SizedBox(height: 24),
+      HearthstoneCard(
+        color: _preparing
+            ? Hearthstone.surfaceLow
+            : _error == null
+            ? Hearthstone.surfaceLow
+            : Hearthstone.terracottaContainer,
+        child: Row(
+          children: [
+            if (_preparing)
+              const SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: Hearthstone.cocoa,
+                ),
+              )
+            else
+              Icon(
+                _error == null ? Icons.offline_bolt : Icons.error_outline,
+                color: _error == null
+                    ? Hearthstone.cocoa
+                    : Hearthstone.terracotta,
+                size: 28,
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _preparing
+                    ? 'Preparing local models…'
+                    : _error == null
+                    ? 'TinyASR is ready to prepare.'
+                    : _error!,
+                style: const TextStyle(color: Hearthstone.muted, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (!_preparing)
+        Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: OutlinedButton.icon(
+            onPressed: _prepareTinyAsr,
+            icon: const Icon(Icons.download_done),
+            label: Text(_error == null ? 'Prepare TinyASR' : 'Retry setup'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+              shape: const StadiumBorder(),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _doneStep() => ListView(
+    key: const ValueKey('onboarding-done'),
+    children: [
+      const SizedBox(height: 36),
+      const Icon(Icons.check_circle, color: Hearthstone.sage, size: 72),
+      const SizedBox(height: 20),
+      const Text(
+        'You are ready to capture.',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 30,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        '${_name.text.trim()} · English recognition',
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Hearthstone.muted, fontSize: 16),
+      ),
+      const SizedBox(height: 28),
+      const PrivacyBanner(),
+    ],
+  );
+
+  Widget _actionBar() {
+    if (_step == _OnboardingStep.done) {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _finish,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(56),
+            shape: const StadiumBorder(),
+          ),
+          child: const Text('Go to home'),
+        ),
+      );
+    }
+    final canContinue = switch (_step) {
+      _OnboardingStep.welcome => true,
+      _OnboardingStep.profile => true,
+      _OnboardingStep.language => _language == 'en',
+      _OnboardingStep.permissions => _permissionReady,
+      _OnboardingStep.setup => false,
+      _OnboardingStep.done => false,
+    };
+    if (_step == _OnboardingStep.setup) {
+      return const SizedBox(height: 56);
+    }
+    if (_step == _OnboardingStep.permissions && !_permissionReady) {
+      return const SizedBox(height: 56);
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: canContinue ? _next : null,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(56),
+          shape: const StadiumBorder(),
+        ),
+        child: Text(
+          _step == _OnboardingStep.language ? 'Continue' : 'Get started',
+        ),
+      ),
+    );
+  }
+
+  void _next() {
+    if (_step == _OnboardingStep.profile && _name.text.trim().isEmpty) {
+      setState(() => _error = 'Enter your name to continue.');
+      return;
+    }
+    setState(() {
+      _step = switch (_step) {
+        _OnboardingStep.welcome => _OnboardingStep.profile,
+        _OnboardingStep.profile => _OnboardingStep.language,
+        _OnboardingStep.language => _OnboardingStep.permissions,
+        _OnboardingStep.permissions => _OnboardingStep.setup,
+        _OnboardingStep.setup => _OnboardingStep.setup,
+        _OnboardingStep.done => _OnboardingStep.done,
+      };
+      _error = null;
+    });
+  }
+
+  Future<void> _requestPermissions() async {
+    setState(() => _error = null);
+    try {
+      await CaptureService.instance.ensurePermissions();
+      if (mounted) setState(() => _permissionReady = true);
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = 'Permissions are not ready: $error');
+    }
+  }
+
+  Future<void> _prepareTinyAsr() async {
+    if (!_permissionReady || _preparing) return;
+    setState(() {
+      _preparing = true;
+      _error = null;
+    });
+    try {
+      final support = await getApplicationSupportDirectory();
+      final engine = await TinyAsrOfflineEngine.create(
+        applicationSupportDirectory: support,
+      );
+      await engine.close();
+      await _profiles.save(
+        AppProfile(
+          name: _name.text.trim(),
+          language: _language,
+          tinyAsrReady: true,
+        ),
+      );
+      if (mounted) {
+        setState(() {
+          _preparing = false;
+          _step = _OnboardingStep.done;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _preparing = false;
+          _error = 'TinyASR setup failed: $error';
+        });
+      }
+    }
+  }
+
+  void _finish() {
+    widget.onComplete(
+      AppProfile(
+        name: _name.text.trim(),
+        language: _language,
+        tinyAsrReady: true,
+      ),
     );
   }
 }
@@ -81,7 +624,9 @@ Widget _captureIndicator(CaptureStatus status) {
 }
 
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({required this.profile, super.key});
+
+  final AppProfile profile;
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -94,6 +639,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   void initState() {
     super.initState();
+    _name.text = widget.profile.name;
     unawaited(_resumePendingUploads());
   }
 
@@ -155,8 +701,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ],
               ),
               const SizedBox(height: 28),
-              const Text(
-                'Conversation\nCapture',
+              Text(
+                'Hello, ${widget.profile.name}.',
                 style: TextStyle(
                   color: Hearthstone.ink,
                   fontSize: 36,
@@ -166,7 +712,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Record a solo thought or a group discussion with live, speaker-labelled transcripts.',
+                'What would you like to capture today?',
                 style: TextStyle(
                   color: Hearthstone.muted,
                   fontSize: 16,
@@ -188,13 +734,32 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              TextField(
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  labelText: 'Your name before continuing',
-                  helperText: 'Used to label what you say in the transcript.',
+              HearthstoneCard(
+                color: Hearthstone.white,
+                child: Row(
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: Hearthstone.sageContainer,
+                      foregroundColor: Hearthstone.sageInk,
+                      child: Icon(Icons.person),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Recording as ${widget.profile.name}',
+                        style: const TextStyle(
+                          color: Hearthstone.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const StatusPill(
+                      label: 'English',
+                      icon: Icons.language,
+                      color: Hearthstone.sageContainer,
+                      foreground: Hearthstone.sageInk,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -270,7 +835,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       store = await LocalStore.open('${support.path}/conversation_capture.db');
       if (!mounted) return;
       await Navigator.of(context).push<void>(
-        MaterialPageRoute(
+        HearthstonePageRoute(
           builder: (_) => SessionHistoryScreen(
             store: store!,
             sessionsDirectory: Directory('${support.path}/sessions'),
@@ -331,7 +896,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         return;
       }
       await Navigator.of(context).push<void>(
-        MaterialPageRoute(
+        HearthstonePageRoute(
           builder: (_) => HostRoomScreen(
             room: createdRoom,
             invite: solo ? null : createdRoom.inviteFor(address),
@@ -362,9 +927,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       _message('Enter your name to continue.');
       return;
     }
-    final scanned = await Navigator.of(
-      context,
-    ).push<String>(MaterialPageRoute(builder: (_) => const ScanInviteScreen()));
+    final scanned = await Navigator.of(context).push<String>(
+      HearthstonePageRoute(builder: (_) => const ScanInviteScreen()),
+    );
     if (scanned == null || !mounted) return;
     final invitation = Uri.tryParse(scanned);
     final code = invitation?.queryParameters['code'];
@@ -498,7 +1063,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         return;
       }
       await Navigator.of(context).push<void>(
-        MaterialPageRoute(
+        HearthstonePageRoute(
           builder: (_) => GuestRoomScreen(
             guest: joinedGuest,
             store: openedStore,
@@ -1258,7 +1823,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
     final support = await getApplicationSupportDirectory();
     if (!mounted || widget.room.localStore == null) return;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(
+      HearthstonePageRoute(
         builder: (_) => TranscriptScreen(
           session: session,
           store: widget.room.localStore!,
@@ -1851,7 +2416,7 @@ class _SessionHistoryScreenState extends State<SessionHistoryScreen> {
                         onTap: () async {
                           final deleted = await Navigator.of(context)
                               .push<bool>(
-                                MaterialPageRoute(
+                                HearthstonePageRoute(
                                   builder: (_) => TranscriptScreen(
                                     session: session,
                                     store: widget.store,

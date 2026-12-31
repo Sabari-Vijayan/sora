@@ -32,6 +32,9 @@ release-ready.
   active solo and room recording and streamed into the live transcript view.
   These rows are provisional; the final post-recording pass still recomputes
   the transcript with multi-track alignment and speaker heuristics.
+- **First-run setup:** a persisted onboarding flow now collects the participant
+  name and recognition language, requests recording permissions, prepares and
+  validates TinyASR, and gates the home recording actions until setup succeeds.
 
 Do not describe this as complete or claim Android behavior works until the
 automated and physical-device checks below have been performed.
@@ -52,7 +55,8 @@ Latest TinyASR-switch results:
 
 - `flutter pub get` — **passed**.
 - `flutter analyze` — **passed:** no issues found.
-- `flutter test` — **passed:** all 41 tests passed, including solo consent/start
+- `flutter test` — **passed:** all 40 tests passed, including onboarding gating,
+  solo consent/start
   gating, socket-free sessions, intact single-track audio, and timestamps.
 - `cargo check --manifest-path native/tinyasr/Cargo.toml` — **passed**.
 - Android Rust native builds — **passed** for arm64-v8a, armeabi-v7a, x86, and x86_64.
