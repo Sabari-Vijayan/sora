@@ -65,16 +65,16 @@ class _Peer {
   int lastChunk = -1;
 
   RoomParticipant snapshot() => RoomParticipant(
-        id: id,
-        name: name,
-        deviceId: deviceId,
-        consentAt: consentAt,
-        isHost: false,
-        approved: approved,
-        connected: connected,
-        micOn: micOn,
-        lastChunk: lastChunk,
-      );
+    id: id,
+    name: name,
+    deviceId: deviceId,
+    consentAt: consentAt,
+    isHost: false,
+    approved: approved,
+    connected: connected,
+    micOn: micOn,
+    lastChunk: lastChunk,
+  );
 }
 
 /// One host-owned LAN room. Joining only creates a pending guest; they receive
@@ -90,10 +90,10 @@ class RoomServer {
     required this.storageDirectory,
     required this.chunkVault,
     required this.localStore,
-    required HttpServer server,
+    required HttpServer? server,
     required this.discovery,
   }) : _server = server {
-    _server.listen(_handleRequest);
+    _server?.listen(_handleRequest);
   }
 
   static const _codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -109,8 +109,8 @@ class RoomServer {
   final Directory storageDirectory;
   final ChunkVault chunkVault;
   final LocalStore? localStore;
-  final RoomDiscovery discovery;
-  final HttpServer _server;
+  final RoomDiscovery? discovery;
+  final HttpServer? _server;
   final _peers = <String, _Peer>{};
   final _events = StreamController<RoomEvent>.broadcast();
   final _wrongCodeAttempts = <String, List<DateTime>>{};
@@ -119,21 +119,22 @@ class RoomServer {
 
   Stream<RoomEvent> get events => _events.stream;
   RoomState get state => _state;
-  int get port => _server.port;
+  int get port => _server?.port ?? 0;
+  bool get isSolo => _server == null;
   bool get isClosed => _closed;
 
   List<RoomParticipant> get participants => [
-        RoomParticipant(
-          id: 'host',
-          name: host,
-          deviceId: 'host-device',
-          consentAt: hostConsentAt,
-          isHost: true,
-          approved: true,
-          connected: true,
-        ),
-        ..._peers.values.map((peer) => peer.snapshot()),
-      ];
+    RoomParticipant(
+      id: 'host',
+      name: host,
+      deviceId: 'host-device',
+      consentAt: hostConsentAt,
+      isHost: true,
+      approved: true,
+      connected: true,
+    ),
+    ..._peers.values.map((peer) => peer.snapshot()),
+  ];
 
   static Future<RoomServer> create({
     required String hostName,
@@ -142,31 +143,37 @@ class RoomServer {
     required Directory storageDirectory,
     LocalStore? localStore,
     int port = 0,
+    bool solo = false,
   }) async {
     final name = hostName.trim();
     if (name.isEmpty) throw ArgumentError.value(hostName, 'hostName');
     if (hostConsentAt <= 0) {
       throw ArgumentError.value(hostConsentAt, 'hostConsentAt');
     }
-    if (!isLocalRoomAddress(bindAddress)) {
-      throw ArgumentError.value(bindAddress, 'bindAddress', 'must be a local IPv4 address');
+    if (!solo && !isLocalRoomAddress(bindAddress)) {
+      throw ArgumentError.value(
+        bindAddress,
+        'bindAddress',
+        'must be a local IPv4 address',
+      );
     }
-    final code = _newCode();
+    final code = solo ? 'Solo' : _newCode();
     final joinToken = _randomSecret(32);
     final id = _randomSecret(18);
     final sessionDirectory = Directory('${storageDirectory.path}/$id');
     await sessionDirectory.create(recursive: true);
-    final server = await HttpServer.bind(bindAddress, port);
-    late final RoomDiscovery discovery;
+    final server = solo ? null : await HttpServer.bind(bindAddress, port);
+    RoomDiscovery? discovery;
     try {
-      discovery = await RoomDiscovery.advertise(
-        code: code,
-        token: joinToken,
-        address: bindAddress,
-        roomPort: server.port,
-      );
+      if (server != null)
+        discovery = await RoomDiscovery.advertise(
+          code: code,
+          token: joinToken,
+          address: bindAddress,
+          roomPort: server.port,
+        );
     } on Object {
-      await server.close(force: true);
+      await server?.close(force: true);
       rethrow;
     }
     final room = RoomServer._(
@@ -185,24 +192,28 @@ class RoomServer {
     var sessionCreated = false;
     try {
       if (localStore != null) {
-        await localStore.createSession(LocalSession(
-          id: id,
-          hostName: name,
-          roomCode: code,
-          state: RoomState.lobby.name,
-          createdAt: DateTime.now().millisecondsSinceEpoch,
-        ));
+        await localStore.createSession(
+          LocalSession(
+            id: id,
+            hostName: name,
+            roomCode: code,
+            state: RoomState.lobby.name,
+            createdAt: DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
         sessionCreated = true;
-        await localStore.upsertParticipant(LocalParticipant(
-          id: 'host',
-          sessionId: id,
-          name: name,
-          deviceId: 'host-device',
-          consentAt: hostConsentAt,
-          isHost: true,
-          approved: true,
-          connected: true,
-        ));
+        await localStore.upsertParticipant(
+          LocalParticipant(
+            id: 'host',
+            sessionId: id,
+            name: name,
+            deviceId: 'host-device',
+            consentAt: hostConsentAt,
+            isHost: true,
+            approved: true,
+            connected: true,
+          ),
+        );
       }
     } on Object {
       if (sessionCreated) await localStore?.deleteSession(id);
@@ -214,12 +225,12 @@ class RoomServer {
 
   /// Use an address from the host's active Wi-Fi/hotspot interface in the QR.
   Uri inviteFor(InternetAddress address) => Uri(
-        scheme: 'ws',
-        host: address.address,
-        port: port,
-        path: '/room',
-        queryParameters: {'code': roomCode, 'token': _joinToken},
-      );
+    scheme: 'ws',
+    host: address.address,
+    port: port,
+    path: '/room',
+    queryParameters: {'code': roomCode, 'token': _joinToken},
+  );
 
   Future<void> approve(String participantId) async {
     final peer = _requirePeer(participantId);
@@ -237,12 +248,14 @@ class RoomServer {
       peer.token = null;
       rethrow;
     }
-    peer.socket.add(jsonEncode({
-      'type': 'approved',
-      'participantId': peer.id,
-      'token': peer.token,
-      'state': _state.name,
-    }));
+    peer.socket.add(
+      jsonEncode({
+        'type': 'approved',
+        'participantId': peer.id,
+        'token': peer.token,
+        'state': _state.name,
+      }),
+    );
     if (_state == RoomState.recording) {
       peer.socket.add(jsonEncode({'type': 'start'}));
     }
@@ -302,7 +315,7 @@ class RoomServer {
       }
     }
     _closed = true;
-    await discovery.close();
+    await discovery?.close();
     for (final peer in _peers.values.toList()) {
       final wasConnected = peer.connected;
       peer.connected = false;
@@ -316,7 +329,7 @@ class RoomServer {
       }
     }
     _peers.clear();
-    await _server.close(force: true);
+    await _server?.close(force: true);
     await _events.close();
     if (persistenceError != null) throw persistenceError;
   }
@@ -337,7 +350,9 @@ class RoomServer {
       }
       final segments = request.uri.pathSegments;
       if (segments.length != 3 || segments[0] != 'chunks') {
-        await _writeJson(request.response, HttpStatus.notFound, {'error': 'not found'});
+        await _writeJson(request.response, HttpStatus.notFound, {
+          'error': 'not found',
+        });
         return;
       }
       final participantId = segments[1];
@@ -380,16 +395,18 @@ class RoomServer {
         bytes: bytes,
       );
       try {
-        await localStore?.recordChunk(LocalChunk(
-          sessionId: sessionId,
-          participantId: participantId,
-          sequence: sequence,
-          path: stored.path,
-          startOffsetMicros: offset,
-          sha256: stored.sha256,
-          sizeBytes: stored.sizeBytes,
-          acknowledged: true,
-        ));
+        await localStore?.recordChunk(
+          LocalChunk(
+            sessionId: sessionId,
+            participantId: participantId,
+            sequence: sequence,
+            path: stored.path,
+            startOffsetMicros: offset,
+            sha256: stored.sha256,
+            sizeBytes: stored.sizeBytes,
+            acknowledged: true,
+          ),
+        );
       } on StateError {
         throw const ChunkConflictException(
           'chunk sequence was previously stored with different metadata',
@@ -410,9 +427,13 @@ class RoomServer {
         'error': 'chunk exceeds the maximum size',
       });
     } on ChunkIntegrityException catch (error) {
-      await _writeJson(request.response, HttpStatus.badRequest, {'error': error.message});
+      await _writeJson(request.response, HttpStatus.badRequest, {
+        'error': error.message,
+      });
     } on ChunkConflictException catch (error) {
-      await _writeJson(request.response, HttpStatus.conflict, {'error': error.message});
+      await _writeJson(request.response, HttpStatus.conflict, {
+        'error': error.message,
+      });
     } on Object {
       await _writeJson(request.response, HttpStatus.internalServerError, {
         'error': 'chunk could not be stored',
@@ -509,7 +530,10 @@ class RoomServer {
           return;
         }
         if (frame.length > 64 * 1024) {
-          socket.close(WebSocketStatus.messageTooBig, 'Room message is too large');
+          socket.close(
+            WebSocketStatus.messageTooBig,
+            'Room message is too large',
+          );
           return;
         }
         try {
@@ -522,16 +546,23 @@ class RoomServer {
               throw const ProtocolException('join must be the first message');
             }
             joining = true;
-            unawaited(_join(message, socket).then((createdPeer) {
-              peer = createdPeer;
-              joined = true;
-            }, onError: (Object error) {
-              final description = error is ProtocolException
-                  ? error.message
-                  : 'Unable to save participant locally';
-              socket.add(jsonEncode({'type': 'error', 'message': description}));
-              socket.close(WebSocketStatus.protocolError, 'Join rejected');
-            }));
+            unawaited(
+              _join(message, socket).then(
+                (createdPeer) {
+                  peer = createdPeer;
+                  joined = true;
+                },
+                onError: (Object error) {
+                  final description = error is ProtocolException
+                      ? error.message
+                      : 'Unable to save participant locally';
+                  socket.add(
+                    jsonEncode({'type': 'error', 'message': description}),
+                  );
+                  socket.close(WebSocketStatus.protocolError, 'Join rejected');
+                },
+              ),
+            );
             return;
           }
           _handlePeerMessage(peer!, message);
@@ -576,7 +607,9 @@ class RoomServer {
     if (consentAt <= 0) {
       throw const ProtocolException('a recorded consent timestamp is required');
     }
-    if (_peers.values.any((other) => other.connected && other.deviceId == deviceId)) {
+    if (_peers.values.any(
+      (other) => other.connected && other.deviceId == deviceId,
+    )) {
       throw const ProtocolException('this device has already joined');
     }
     final peer = _Peer(
@@ -586,39 +619,45 @@ class RoomServer {
       consentAt: consentAt,
       socket: socket,
     );
-    await localStore?.upsertParticipant(LocalParticipant(
-      id: peer.id,
-      sessionId: sessionId,
-      name: peer.name,
-      deviceId: peer.deviceId,
-      consentAt: peer.consentAt,
-      isHost: false,
-      approved: false,
-      connected: true,
-    ));
+    await localStore?.upsertParticipant(
+      LocalParticipant(
+        id: peer.id,
+        sessionId: sessionId,
+        name: peer.name,
+        deviceId: peer.deviceId,
+        consentAt: peer.consentAt,
+        isHost: false,
+        approved: false,
+        connected: true,
+      ),
+    );
     _peers[peer.id] = peer;
-    socket.add(jsonEncode({
-      'type': 'waiting',
-      'participantId': peer.id,
-      'sessionId': sessionId,
-      'hostName': host,
-      'state': _state.name,
-    }));
+    socket.add(
+      jsonEncode({
+        'type': 'waiting',
+        'participantId': peer.id,
+        'sessionId': sessionId,
+        'hostName': host,
+        'state': _state.name,
+      }),
+    );
     _events.add(RoomEvent(RoomEventType.consented, peer.snapshot()));
     return peer;
   }
 
   Future<void> _persistPeer(_Peer peer) async {
-    await localStore?.upsertParticipant(LocalParticipant(
-      id: peer.id,
-      sessionId: sessionId,
-      name: peer.name,
-      deviceId: peer.deviceId,
-      consentAt: peer.consentAt,
-      isHost: false,
-      approved: peer.approved,
-      connected: peer.connected,
-    ));
+    await localStore?.upsertParticipant(
+      LocalParticipant(
+        id: peer.id,
+        sessionId: sessionId,
+        name: peer.name,
+        deviceId: peer.deviceId,
+        consentAt: peer.consentAt,
+        isHost: false,
+        approved: peer.approved,
+        connected: peer.connected,
+      ),
+    );
   }
 
   void _handlePeerMessage(_Peer peer, RoomMessage message) {
@@ -627,20 +666,28 @@ class RoomServer {
         final t0 = message.payload['t0']! as int;
         final t1 = DateTime.now().microsecondsSinceEpoch;
         final t2 = DateTime.now().microsecondsSinceEpoch;
-        peer.socket.add(jsonEncode({'type': 'pong', 't0': t0, 't1': t1, 't2': t2}));
+        peer.socket.add(
+          jsonEncode({'type': 'pong', 't0': t0, 't1': t1, 't2': t2}),
+        );
         break;
       case 'leave':
         peer.connected = false;
         unawaited(_persistPeer(peer));
         _events.add(RoomEvent(RoomEventType.left, peer.snapshot()));
-        unawaited(peer.socket.close(WebSocketStatus.normalClosure, 'Guest left'));
+        unawaited(
+          peer.socket.close(WebSocketStatus.normalClosure, 'Guest left'),
+        );
         break;
       case 'status':
         if (!peer.approved || _state != RoomState.recording) {
-          throw StateError('status is accepted only for an approved active guest');
+          throw StateError(
+            'status is accepted only for an approved active guest',
+          );
         }
         if (message.payload['participantId'] != peer.id) {
-          throw const ProtocolException('participant ID does not match this connection');
+          throw const ProtocolException(
+            'participant ID does not match this connection',
+          );
         }
         peer.micOn = message.payload['micOn']! as bool;
         peer.lastChunk = message.payload['lastChunk']! as int;
@@ -654,8 +701,10 @@ class RoomServer {
 
   static String _newCode() {
     final random = Random.secure();
-    return List.generate(6, (_) => _codeAlphabet[random.nextInt(_codeAlphabet.length)])
-        .join();
+    return List.generate(
+      6,
+      (_) => _codeAlphabet[random.nextInt(_codeAlphabet.length)],
+    ).join();
   }
 
   static String _randomSecret(int length) {

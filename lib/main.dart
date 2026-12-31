@@ -10,7 +10,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'src/chunk_uploader.dart';
-import 'src/tinyasr_engine.dart';
 import 'src/capture_service.dart';
 import 'src/local_network.dart';
 import 'src/local_store.dart';
@@ -20,6 +19,7 @@ import 'src/room_discovery.dart';
 import 'src/room_server.dart';
 import 'src/session_archive.dart';
 import 'src/transcript_processor.dart';
+import 'src/tinyasr_engine.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,10 +58,7 @@ class ConversationCaptureApp extends StatelessWidget {
           return Column(
             children: [
               if (status.phase != CapturePhase.stopped)
-                SafeArea(
-                  bottom: false,
-                  child: _captureIndicator(status),
-                ),
+                SafeArea(bottom: false, child: _captureIndicator(status)),
               Expanded(child: child ?? const SizedBox.shrink()),
             ],
           );
@@ -91,7 +88,10 @@ Widget _captureIndicator(CaptureStatus status) {
     avatar: Icon(Icons.fiber_manual_record, size: 14, color: Colors.white),
     label: Text(label),
     backgroundColor: color,
-    labelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+    labelStyle: const TextStyle(
+      color: Colors.white,
+      fontWeight: FontWeight.w600,
+    ),
   );
 }
 
@@ -120,75 +120,81 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text('Conversation Capture'),
-          actions: [
-            IconButton(
-              tooltip: 'Transcript history',
-              onPressed: _openHistory,
-              icon: const Icon(Icons.library_books_outlined),
+    appBar: AppBar(
+      title: const Text('Conversation Capture'),
+      actions: [
+        IconButton(
+          tooltip: 'Transcript history',
+          onPressed: _openHistory,
+          icon: const Icon(Icons.library_books_outlined),
+        ),
+      ],
+    ),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
+        children: [
+          const Icon(Icons.graphic_eq, size: 52, color: Color(0xFF18302C)),
+          const SizedBox(height: 28),
+          Text(
+            'Keep every voice in the room',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: const Color(0xFF18302C),
+              fontWeight: FontWeight.w700,
             ),
-          ],
-        ),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
-            children: [
-              const Icon(Icons.graphic_eq, size: 52, color: Color(0xFF18302C)),
-              const SizedBox(height: 28),
-              Text(
-                'Keep every voice in the room',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: const Color(0xFF18302C),
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Record together. Audio stays on the phones in this room.',
-                style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-              ),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  labelText: 'Your name',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: _busy ? null : _createRoom,
-                icon: const Icon(Icons.add),
-                label: const Text('Create room'),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _joinRoom,
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Scan host QR code'),
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: _busy ? null : _joinByCode,
-                icon: const Icon(Icons.dialpad),
-                label: const Text('Enter a room code'),
-              ),
-              const SizedBox(height: 28),
-              const Divider(),
-              const SizedBox(height: 12),
-              const Text(
-                'Everyone in the room should join. Nearby voices may be picked up. '
-                'Recording starts only after consent and the host taps Start. '
-                'Guests can leave at any time.',
-                style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-              ),
-            ],
           ),
-        ),
-      );
+          const SizedBox(height: 12),
+          const Text(
+            'Record solo or together. Audio stays on the phones.',
+            style: TextStyle(color: Color(0xFF66736C), height: 1.5),
+          ),
+          const SizedBox(height: 32),
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'Your name',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: _busy ? null : () => _createRoom(solo: true),
+            icon: const Icon(Icons.mic_none),
+            label: const Text('Record solo'),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _busy ? null : _createRoom,
+            icon: const Icon(Icons.add),
+            label: const Text('Create room'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _joinRoom,
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('Scan host QR code'),
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: _busy ? null : _joinByCode,
+            icon: const Icon(Icons.dialpad),
+            label: const Text('Enter a room code'),
+          ),
+          const SizedBox(height: 28),
+          const Divider(),
+          const SizedBox(height: 12),
+          const Text(
+            'Everyone in the room should join. Nearby voices may be picked up. '
+            'Recording starts only after consent and the host taps Start. '
+            'Guests can leave at any time.',
+            style: TextStyle(color: Color(0xFF66736C), height: 1.5),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _resumePendingUploads() async {
     LocalStore? store;
@@ -211,12 +217,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       final support = await getApplicationSupportDirectory();
       store = await LocalStore.open('${support.path}/conversation_capture.db');
       if (!mounted) return;
-      await Navigator.of(context).push<void>(MaterialPageRoute(
-        builder: (_) => SessionHistoryScreen(
-          store: store!,
-          sessionsDirectory: Directory('${support.path}/sessions'),
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => SessionHistoryScreen(
+            store: store!,
+            sessionsDirectory: Directory('${support.path}/sessions'),
+          ),
         ),
-      ));
+      );
     } on Object catch (error) {
       if (mounted) _message('Could not open transcript history: $error');
     } finally {
@@ -224,29 +232,37 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  Future<void> _createRoom() async {
+  Future<void> _createRoom({bool solo = false}) async {
     final name = _name.text.trim();
     if (name.isEmpty) {
       _message('Enter your name to continue.');
       return;
     }
-    final consent = await _askConsent(isHost: true);
+    final consent = await _askConsent(isHost: true, solo: solo);
     if (consent != true || !mounted) return;
     setState(() => _busy = true);
     LocalStore? store;
     RoomServer? room;
     try {
-      final addresses = await NetworkInterface.list(
-        type: InternetAddressType.IPv4,
-        includeLoopback: false,
-      );
+      final addresses = solo
+          ? <NetworkInterface>[]
+          : await NetworkInterface.list(
+              type: InternetAddressType.IPv4,
+              includeLoopback: false,
+            );
       final candidates = addresses
           .expand((network) => network.addresses)
           .where(isLocalRoomAddress)
           .toList();
-      final address = candidates.isEmpty ? null : candidates.first;
+      final address = solo
+          ? InternetAddress.loopbackIPv4
+          : candidates.isEmpty
+          ? null
+          : candidates.first;
       if (address == null) {
-        throw const SocketException('Connect to the same Wi-Fi or host hotspot first.');
+        throw const SocketException(
+          'Connect to the same Wi-Fi or host hotspot first.',
+        );
       }
       final support = await getApplicationSupportDirectory();
       store = await LocalStore.open('${support.path}/conversation_capture.db');
@@ -256,19 +272,25 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         bindAddress: address,
         storageDirectory: Directory('${support.path}/sessions'),
         localStore: store,
+        solo: solo,
       );
       room = createdRoom;
       if (!mounted) {
         return;
       }
-      await Navigator.of(context).push<void>(MaterialPageRoute(
-        builder: (_) => HostRoomScreen(
-          room: createdRoom,
-          invite: createdRoom.inviteFor(address),
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => HostRoomScreen(
+            room: createdRoom,
+            invite: solo ? null : createdRoom.inviteFor(address),
+          ),
         ),
-      ));
+      );
     } on Object catch (error) {
-      if (mounted) _message('Could not create room: $error');
+      if (mounted)
+        _message(
+          'Could not create ${solo ? 'solo recording' : 'room'}: $error',
+        );
     } finally {
       try {
         await room?.close();
@@ -288,9 +310,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       _message('Enter your name to continue.');
       return;
     }
-    final scanned = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const ScanInviteScreen()),
-    );
+    final scanned = await Navigator.of(
+      context,
+    ).push<String>(MaterialPageRoute(builder: (_) => const ScanInviteScreen()));
     if (scanned == null || !mounted) return;
     final invitation = Uri.tryParse(scanned);
     final code = invitation?.queryParameters['code'];
@@ -320,9 +342,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           decoration: const InputDecoration(labelText: '6-character code'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('Find room'),
           ),
         ],
@@ -341,7 +367,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  Future<void> _connectToRoom(String name, Uri invitation, String code, {bool alreadyBusy = false}) async {
+  Future<void> _connectToRoom(
+    String name,
+    Uri invitation,
+    String code, {
+    bool alreadyBusy = false,
+  }) async {
     final consent = await _askConsent(isHost: false);
     if (consent != true || !mounted) {
       if (alreadyBusy && mounted) setState(() => _busy = false);
@@ -363,26 +394,32 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       );
       guest = joinedGuest;
       final support = await getApplicationSupportDirectory();
-      final openedStore = await LocalStore.open('${support.path}/conversation_capture.db');
+      final openedStore = await LocalStore.open(
+        '${support.path}/conversation_capture.db',
+      );
       store = openedStore;
-      await openedStore.upsertSession(LocalSession(
-        id: joinedGuest.sessionId,
-        hostName: joinedGuest.hostName,
-        roomCode: code,
-        state: 'lobby',
-        createdAt: DateTime.now().millisecondsSinceEpoch,
-      ));
-      await openedStore.upsertParticipant(LocalParticipant(
-        id: joinedGuest.participantId,
-        sessionId: joinedGuest.sessionId,
-        name: name,
-        deviceId: deviceId,
-        consentAt: consentAt,
-        isHost: false,
-        approved: false,
-        connected: true,
-        roomInvitation: invitation.toString(),
-      ));
+      await openedStore.upsertSession(
+        LocalSession(
+          id: joinedGuest.sessionId,
+          hostName: joinedGuest.hostName,
+          roomCode: code,
+          state: 'lobby',
+          createdAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+      await openedStore.upsertParticipant(
+        LocalParticipant(
+          id: joinedGuest.participantId,
+          sessionId: joinedGuest.sessionId,
+          name: name,
+          deviceId: deviceId,
+          consentAt: consentAt,
+          isHost: false,
+          approved: false,
+          connected: true,
+          roomInvitation: invitation.toString(),
+        ),
+      );
       final token = joinedGuest.uploadToken;
       if (token != null) {
         await openedStore.saveUploadCredentials(
@@ -408,13 +445,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       if (!mounted) {
         return;
       }
-      await Navigator.of(context).push<void>(MaterialPageRoute(
-        builder: (_) => GuestRoomScreen(
-          guest: joinedGuest,
-          store: openedStore,
-          invitation: invitation,
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => GuestRoomScreen(
+            guest: joinedGuest,
+            store: openedStore,
+            invitation: invitation,
+          ),
         ),
-      ));
+      );
     } on Object catch (error) {
       if (mounted) _message('Could not join room: $error');
     } finally {
@@ -430,32 +469,47 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  Future<bool?> _askConsent({required bool isHost}) => showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Before you join'),
-          content: const Text(
-            'Your phone records audio only after the host starts. The host can '
-            'process the audio into a transcript on their phone. Everyone '
-            'present should join; nearby voices may be picked up.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Not now'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(isHost ? 'Agree and create room' : 'I agree and join'),
-            ),
-          ],
+  Future<bool?> _askConsent({
+    required bool isHost,
+    bool solo = false,
+  }) => showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(solo ? 'Before you record' : 'Before you join'),
+      content: Text(
+        solo
+            ? 'Recording begins only when you tap Start recording. Audio and the '
+                  'transcript stay on this phone. Nearby voices may be picked up; '
+                  'get permission from anyone present. The transcript uses your name '
+                  'for all speech and does not separate speakers.'
+            : 'Your phone records audio only after the host starts. The host can '
+                  'process the audio into a transcript on their phone. Everyone '
+                  'present should join; nearby voices may be picked up.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Not now'),
         ),
-      );
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(
+            solo
+                ? 'Agree and continue'
+                : isHost
+                ? 'Agree and create room'
+                : 'I agree and join',
+          ),
+        ),
+      ],
+    ),
+  );
 
   String _newDeviceId() {
     final random = Random.secure();
-    return base64UrlEncode(List<int>.generate(16, (_) => random.nextInt(256)))
-        .replaceAll('=', '');
+    return base64UrlEncode(
+      List<int>.generate(16, (_) => random.nextInt(256)),
+    ).replaceAll('=', '');
   }
 
   void _message(String text) {
@@ -475,28 +529,28 @@ class _ScanInviteScreenState extends State<ScanInviteScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Scan room QR code')),
-        body: MobileScanner(
-          onDetect: (capture) {
-            if (_returned) return;
-            final values = capture.barcodes
-                .map((barcode) => barcode.rawValue)
-                .whereType<String>()
-                .toList();
-            final value = values.isEmpty ? null : values.first;
-            if (value == null) return;
-            _returned = true;
-            Navigator.of(context).pop(value);
-          },
-        ),
-      );
+    appBar: AppBar(title: const Text('Scan room QR code')),
+    body: MobileScanner(
+      onDetect: (capture) {
+        if (_returned) return;
+        final values = capture.barcodes
+            .map((barcode) => barcode.rawValue)
+            .whereType<String>()
+            .toList();
+        final value = values.isEmpty ? null : values.first;
+        if (value == null) return;
+        _returned = true;
+        Navigator.of(context).pop(value);
+      },
+    ),
+  );
 }
 
 class HostRoomScreen extends StatefulWidget {
-  const HostRoomScreen({required this.room, required this.invite, super.key});
+  const HostRoomScreen({required this.room, this.invite, super.key});
 
   final RoomServer room;
-  final Uri invite;
+  final Uri? invite;
 
   @override
   State<HostRoomScreen> createState() => _HostRoomScreenState();
@@ -538,9 +592,12 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   @override
   Widget build(BuildContext context) {
     final guests = widget.room.participants;
-    final hasApprovedGuest = guests.any((guest) => !guest.isHost && guest.approved);
+    final hasApprovedGuest = guests.any(
+      (guest) => !guest.isHost && guest.approved,
+    );
     final recording = widget.room.state == RoomState.recording;
-    final canLeaveRoom = !_processing &&
+    final canLeaveRoom =
+        !_processing &&
         !recording &&
         (_captureStatus.phase == CapturePhase.stopped ||
             _captureStatus.phase == CapturePhase.armed ||
@@ -554,66 +611,98 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
           unawaited(CaptureService.instance.stop());
         } else if (!didPop && _processing && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Wait for transcription to finish before leaving.')),
+            const SnackBar(
+              content: Text('Wait for transcription to finish before leaving.'),
+            ),
           );
         } else if (!didPop && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Stop the microphone before leaving this room.')),
+            const SnackBar(
+              content: Text('Stop the microphone before leaving this room.'),
+            ),
           );
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Room lobby')),
+        appBar: AppBar(
+          title: Text(widget.room.isSolo ? 'Solo recording' : 'Room lobby'),
+        ),
         body: SafeArea(
           child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text('Room code', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              widget.room.roomCode,
-              style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+            padding: const EdgeInsets.all(24),
+            children: [
+              if (widget.room.isSolo) ...[
+                const Icon(
+                  Icons.graphic_eq,
+                  size: 52,
+                  color: Color(0xFF18302C),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  widget.room.host,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Record your podcast or voice notes. No Wi-Fi needed. '
+                  'All speech is labelled with your name.',
+                  style: TextStyle(color: Color(0xFF66736C), height: 1.5),
+                ),
+                const SizedBox(height: 24),
+              ] else ...[
+                Text(
+                  'Room code',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.room.roomCode,
+                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                     color: const Color(0xFF18302C),
                     fontWeight: FontWeight.w800,
                     letterSpacing: 5,
                   ),
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: QrImageView(
-                data: widget.invite.toString(),
-                size: 220,
-                backgroundColor: Colors.white,
-                semanticsLabel: 'Scan to join room ${widget.room.roomCode}',
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Share this QR with guests on the same Wi-Fi or hotspot. '
-              'Everyone in the room should join; nearby voices may be picked up.',
-              style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-            ),
-            const SizedBox(height: 24),
-            Text('People here (${guests.length})',
-                style: Theme.of(context).textTheme.titleLarge),
-            for (final guest in guests)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  guest.isHost ? Icons.star_outline : Icons.person_outline,
-                  color: const Color(0xFF18302C),
                 ),
-                title: Text(guest.name),
-                subtitle: Text(guest.isHost
-                    ? 'Host'
-                    : !guest.connected
-                        ? 'Disconnected — upload can resume'
+                const SizedBox(height: 16),
+                Center(
+                  child: QrImageView(
+                    data: widget.invite.toString(),
+                    size: 220,
+                    backgroundColor: Colors.white,
+                    semanticsLabel: 'Scan to join room ${widget.room.roomCode}',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Share this QR with guests on the same Wi-Fi or hotspot. '
+                  'Everyone in the room should join; nearby voices may be picked up.',
+                  style: TextStyle(color: Color(0xFF66736C), height: 1.5),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'People here (${guests.length})',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                for (final guest in guests)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      guest.isHost ? Icons.star_outline : Icons.person_outline,
+                      color: const Color(0xFF18302C),
+                    ),
+                    title: Text(guest.name),
+                    subtitle: Text(
+                      guest.isHost
+                          ? 'Host'
+                          : !guest.connected
+                          ? 'Disconnected — upload can resume'
+                          : guest.approved
+                          ? 'Approved'
+                          : 'Waiting for approval',
+                    ),
+                    trailing: guest.isHost
+                        ? null
                         : guest.approved
-                        ? 'Approved'
-                        : 'Waiting for approval'),
-                trailing: guest.isHost
-                    ? null
-                    : guest.approved
                         ? IconButton(
                             tooltip: 'Remove ${guest.name}',
                             onPressed: () => widget.room.remove(guest.id),
@@ -624,101 +713,117 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
                             onPressed: () => widget.room.approve(guest.id),
                             icon: const Icon(Icons.check_circle_outline),
                           ),
-              ),
-            const SizedBox(height: 16),
-            if (widget.room.state == RoomState.lobby)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_captureStatus.phase == CapturePhase.starting)
-                    const Text('Preparing the microphone service…'),
-                  if (_captureStatus.phase == CapturePhase.stopped ||
-                      _captureStatus.phase == CapturePhase.error)
-                    OutlinedButton(
-                      onPressed: _armHostCapture,
-                      child: const Text('Prepare microphone'),
-                    ),
-                  FilledButton(
-                    onPressed: hasApprovedGuest &&
-                            _captureStatus.phase == CapturePhase.armed
-                        ? _startRoomRecording
-                        : null,
-                    child: const Text('Start recording'),
                   ),
-                ],
-              )
-            else if (recording)
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFC63D32),
-                  foregroundColor: Colors.white,
+                const SizedBox(height: 16),
+              ],
+              if (widget.room.state == RoomState.lobby)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_captureStatus.phase == CapturePhase.starting)
+                      const Text('Preparing the microphone service…'),
+                    if (_captureStatus.phase == CapturePhase.stopped ||
+                        _captureStatus.phase == CapturePhase.error)
+                      OutlinedButton(
+                        onPressed: _armHostCapture,
+                        child: const Text('Prepare microphone'),
+                      ),
+                    FilledButton(
+                      onPressed:
+                          (widget.room.isSolo || hasApprovedGuest) &&
+                              _captureStatus.phase == CapturePhase.armed
+                          ? _startRoomRecording
+                          : null,
+                      child: const Text('Start recording'),
+                    ),
+                  ],
+                )
+              else if (recording)
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFC63D32),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _stopRoomRecording,
+                  child: const Text('Stop recording'),
                 ),
-                onPressed: _stopRoomRecording,
-                child: const Text('Stop recording'),
-              ),
-            if (widget.room.state == RoomState.uploading)
-              const Text(
-                'Audio stays on this phone. The bundled English model is provisional '
-                'until the Phase 0 comparison is completed. Speaker separation is '
-                'estimated from 100 ms microphone loudness frames; review the transcript.',
-                style: TextStyle(color: Color(0xFF66736C), height: 1.4),
-              ),
-            if (widget.room.state == RoomState.uploading) ...[
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _processing ? null : _processTranscript,
-                child: Text(_processing ? 'Transcribing…' : 'Transcribe available audio'),
-              ),
-              if (_processing)
+              if (widget.room.state == RoomState.uploading)
+                Text(
+                  widget.room.isSolo
+                      ? 'Audio stays on this phone. Generate an offline English '
+                            'transcript, then review, edit, or share it.'
+                      : 'Audio stays on this phone. The bundled English model is provisional '
+                            'until the Phase 0 comparison is completed. Speaker separation is '
+                            'estimated from 100 ms microphone loudness frames; review the transcript.',
+                  style: TextStyle(color: Color(0xFF66736C), height: 1.4),
+                ),
+              if (widget.room.state == RoomState.uploading) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: _processing ? null : _processTranscript,
+                  child: Text(
+                    _processing
+                        ? 'Transcribing…'
+                        : 'Transcribe available audio',
+                  ),
+                ),
+                if (_processing)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: LinearProgressIndicator(value: _progress),
+                  ),
+                if (_processingError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _processingError!,
+                      style: const TextStyle(color: Color(0xFFC63D32)),
+                    ),
+                  ),
+                if (widget.room.localStore != null)
+                  FutureBuilder<List<LocalSession>>(
+                    future: _sessions,
+                    builder: (context, snapshot) {
+                      final matches =
+                          snapshot.data
+                              ?.where(
+                                (session) =>
+                                    session.id == widget.room.sessionId,
+                              )
+                              .toList() ??
+                          const <LocalSession>[];
+                      if (matches.isEmpty || matches.first.state != 'done') {
+                        return const SizedBox.shrink();
+                      }
+                      final current = matches.first;
+                      return TextButton(
+                        onPressed: () => _viewTranscript(current),
+                        child: const Text('Open transcript'),
+                      );
+                    },
+                  ),
+              ],
+              if (recording)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: LinearProgressIndicator(value: _progress),
-                ),
-              if (_processingError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _processingError!,
-                    style: const TextStyle(color: Color(0xFFC63D32)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!_captureStatus.microphoneOn)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text(
+                            'The room has started, but this phone microphone is not active.',
+                            style: TextStyle(
+                              color: Color(0xFFC63D32),
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              if (widget.room.localStore != null)
-                FutureBuilder<List<LocalSession>>(
-                  future: _sessions,
-                  builder: (context, snapshot) {
-                    final matches = snapshot.data
-                            ?.where((session) => session.id == widget.room.sessionId)
-                            .toList() ??
-                        const <LocalSession>[];
-                    if (matches.isEmpty || matches.first.state != 'done') {
-                      return const SizedBox.shrink();
-                    }
-                    final current = matches.first;
-                    return TextButton(
-                      onPressed: () => _viewTranscript(current),
-                      child: const Text('Open transcript'),
-                    );
-                  },
-                ),
             ],
-            if (recording)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!_captureStatus.microphoneOn)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: Text(
-                          'The room has started, but this phone microphone is not active.',
-                          style: TextStyle(color: Color(0xFFC63D32), height: 1.4),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
           ),
         ),
       ),
@@ -765,8 +870,9 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       );
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Microphone is not ready: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Microphone is not ready: $error')),
+        );
       }
     }
   }
@@ -787,8 +893,9 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       if (mounted) setState(() {});
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not stop recording: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not stop recording: $error')),
+        );
       }
     } finally {
       _stoppingRoom = false;
@@ -825,7 +932,8 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       });
       await processor.processSession(widget.room.sessionId);
     } on Object catch (error) {
-      if (mounted) setState(() => _processingError = 'Transcription failed: $error');
+      if (mounted)
+        setState(() => _processingError = 'Transcription failed: $error');
     } finally {
       await _processingEvents?.cancel();
       _processingEvents = null;
@@ -842,13 +950,15 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   Future<void> _viewTranscript(LocalSession session) async {
     final support = await getApplicationSupportDirectory();
     if (!mounted || widget.room.localStore == null) return;
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) => TranscriptScreen(
-        session: session,
-        store: widget.room.localStore!,
-        sessionsDirectory: Directory('${support.path}/sessions'),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TranscriptScreen(
+          session: session,
+          store: widget.room.localStore!,
+          sessionsDirectory: Directory('${support.path}/sessions'),
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -886,15 +996,20 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
       if (!mounted) return;
       setState(() => _captureStatus = status);
       if (widget.guest.canRecord) {
-        unawaited(widget.guest.sendStatus(
-          micOn: status.microphoneOn,
-          lastChunk: status.lastChunk,
-        ).catchError((Object _) {}));
+        unawaited(
+          widget.guest
+              .sendStatus(
+                micOn: status.microphoneOn,
+                lastChunk: status.lastChunk,
+              )
+              .catchError((Object _) {}),
+        );
       }
     });
     _roomStates = widget.guest.states.listen((state) {
       if (mounted) setState(() {});
-      if (state == GuestRoomState.disconnected || state == GuestRoomState.removed) {
+      if (state == GuestRoomState.disconnected ||
+          state == GuestRoomState.removed) {
         unawaited(_stopCaptureAfterRoomEnded(state));
       }
     });
@@ -908,14 +1023,15 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
   }
 
   void _queueRoomMessage(RoomMessage message) {
-    _roomEventQueue = _roomEventQueue.then((_) => _handleRoomMessage(message)).catchError(
-      (Object error, StackTrace stack) {
-        if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Room action failed: $error')));
-        }
-      },
-    );
+    _roomEventQueue = _roomEventQueue
+        .then((_) => _handleRoomMessage(message))
+        .catchError((Object error, StackTrace stack) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Room action failed: $error')),
+            );
+          }
+        });
   }
 
   Future<void> _handleRoomMessage(RoomMessage message) async {
@@ -935,7 +1051,9 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
       try {
         final token = widget.guest.uploadToken;
         if (token == null || !widget.guest.canRecord) {
-          throw StateError('Host approval is required to start the microphone.');
+          throw StateError(
+            'Host approval is required to start the microphone.',
+          );
         }
         // Approval/start can arrive while the join screen is still opening, so
         // persist the current token here as well as in the approval handler.
@@ -984,8 +1102,9 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
         await CaptureService.instance.stop();
       } on Object catch (error) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Microphone stop failed: $error')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Microphone stop failed: $error')),
+          );
         }
       }
     }
@@ -1026,12 +1145,18 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
         token: widget.guest.uploadToken ?? '',
       );
       if (mounted) {
-        setState(() => _uploadMessage = result.complete
-            ? 'All saved audio chunks were acknowledged by the host.'
-            : '${result.pending} audio chunks still need an upload.');
+        setState(
+          () => _uploadMessage = result.complete
+              ? 'All saved audio chunks were acknowledged by the host.'
+              : '${result.pending} audio chunks still need an upload.',
+        );
       }
     } on Object catch (error) {
-      if (mounted) setState(() => _uploadMessage = 'Upload paused; audio is saved locally. $error');
+      if (mounted)
+        setState(
+          () =>
+              _uploadMessage = 'Upload paused; audio is saved locally. $error',
+        );
     }
   }
 
@@ -1048,8 +1173,9 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
       if (mounted) Navigator.of(context).pop();
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not leave cleanly: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not leave cleanly: $error')),
+        );
       }
     }
   }
@@ -1060,11 +1186,13 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
       GuestRoomState.waiting => 'Waiting for the host to approve you.',
       GuestRoomState.lobby => 'Approved. Waiting for the host to start.',
       GuestRoomState.recording => 'The host has started the room.',
-      GuestRoomState.uploading => 'The room has stopped. Uploading saved audio.',
+      GuestRoomState.uploading =>
+        'The room has stopped. Uploading saved audio.',
       GuestRoomState.removed => 'The host removed you from this room.',
       GuestRoomState.disconnected => 'Connection to the host was lost.',
     };
-    final captureCanPop = _captureStatus.phase == CapturePhase.stopped ||
+    final captureCanPop =
+        _captureStatus.phase == CapturePhase.stopped ||
         _captureStatus.phase == CapturePhase.error;
     return PopScope<void>(
       canPop: captureCanPop,
@@ -1082,30 +1210,30 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
         ),
         body: SafeArea(
           child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 24),
-              Text(status, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 12),
-              const Text(
-                'Your audio is stored on this phone and sent only to the host on '
-                'the local room network. You can leave at any time.',
-                style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-              ),
-              if (_uploadMessage != null) ...[
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 24),
+                Text(status, style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 12),
-                Text(_uploadMessage!, style: const TextStyle(height: 1.4)),
+                const Text(
+                  'Your audio is stored on this phone and sent only to the host on '
+                  'the local room network. You can leave at any time.',
+                  style: TextStyle(color: Color(0xFF66736C), height: 1.5),
+                ),
+                if (_uploadMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_uploadMessage!, style: const TextStyle(height: 1.4)),
+                ],
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: _leaveRoom,
+                  icon: const Icon(Icons.exit_to_app),
+                  label: const Text('Leave room'),
+                ),
               ],
-              const Spacer(),
-              OutlinedButton.icon(
-                onPressed: _leaveRoom,
-                icon: const Icon(Icons.exit_to_app),
-                label: const Text('Leave room'),
-              ),
-            ],
-          ),
+            ),
           ),
         ),
       ),
@@ -1140,58 +1268,64 @@ class _SessionHistoryScreenState extends State<SessionHistoryScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Transcript history')),
-        body: FutureBuilder<List<LocalSession>>(
-          future: _sessions,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text('Could not load sessions: ${snapshot.error}'));
-            }
-            final sessions = snapshot.data ?? const <LocalSession>[];
-            if (sessions.isEmpty) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text(
-                    'No saved sessions yet. Finished discussions will appear here.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF66736C), height: 1.5),
+    appBar: AppBar(title: const Text('Transcript history')),
+    body: FutureBuilder<List<LocalSession>>(
+      future: _sessions,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Text('Could not load sessions: ${snapshot.error}'),
+          );
+        }
+        final sessions = snapshot.data ?? const <LocalSession>[];
+        if (sessions.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Text(
+                'No saved sessions yet. Your recordings will appear here.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF66736C), height: 1.5),
+              ),
+            ),
+          );
+        }
+        return ListView.separated(
+          itemCount: sessions.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final session = sessions[index];
+            return ListTile(
+              title: Text(
+                session.roomCode == 'Solo'
+                    ? 'Solo recording by ${session.hostName}'
+                    : 'Discussion with ${session.hostName}',
+              ),
+              subtitle: Text(
+                '${_dateLabel(session.createdAt)} · ${session.state}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final deleted = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => TranscriptScreen(
+                      session: session,
+                      store: widget.store,
+                      sessionsDirectory: widget.sessionsDirectory,
+                    ),
                   ),
-                ),
-              );
-            }
-            return ListView.separated(
-              itemCount: sessions.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final session = sessions[index];
-                return ListTile(
-                  title: Text('Discussion with ${session.hostName}'),
-                  subtitle: Text(
-                    '${_dateLabel(session.createdAt)} · ${session.state}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    final deleted = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(
-                        builder: (_) => TranscriptScreen(
-                          session: session,
-                          store: widget.store,
-                          sessionsDirectory: widget.sessionsDirectory,
-                        ),
-                      ),
-                    );
-                    if (deleted == true && mounted) setState(_refresh);
-                  },
                 );
+                if (deleted == true && mounted) setState(_refresh);
               },
             );
           },
-        ),
-      );
+        );
+      },
+    ),
+  );
 
   String _dateLabel(int milliseconds) {
     final date = DateTime.fromMillisecondsSinceEpoch(milliseconds).toLocal();
@@ -1240,73 +1374,83 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
         _loadError = null;
       });
     } on Object catch (error) {
-      if (mounted) setState(() { _loading = false; _loadError = error; });
+      if (mounted)
+        setState(() {
+          _loading = false;
+          _loadError = error;
+        });
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: Text('Discussion with ${widget.session.hostName}'),
-          actions: [
-            IconButton(
-              tooltip: 'Share transcript as Markdown',
-              onPressed: _segments.isEmpty ? null : _share,
-              icon: const Icon(Icons.share_outlined),
-            ),
-            IconButton(
-              tooltip: 'Delete session and audio',
-              onPressed: _delete,
-              icon: const Icon(Icons.delete_outline),
-            ),
-          ],
+    appBar: AppBar(
+      title: Text('Discussion with ${widget.session.hostName}'),
+      actions: [
+        IconButton(
+          tooltip: 'Share transcript as Markdown',
+          onPressed: _segments.isEmpty ? null : _share,
+          icon: const Icon(Icons.share_outlined),
         ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _loadError != null
-                ? Center(child: Text('Could not load transcript: $_loadError'))
-                : _segments.isEmpty
-                    ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(32),
-                          child: Text(
-                            'No transcript lines are saved for this session yet. Finish audio uploads, then transcribe it on the host.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                        itemCount: _segments.length,
-                        itemBuilder: (context, index) {
-                          final segment = _segments[index];
-                          final participant = _participant(segment.participantId);
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(_speakerName(segment.participantId)),
-                            subtitle: Text(
-                              '${_time(segment.startMs)}  ${segment.text}',
-                              style: const TextStyle(height: 1.5),
-                            ),
-                            trailing: PopupMenuButton<String>(
-                              tooltip: 'Edit transcript',
-                              onSelected: (action) {
-                                if (action == 'text') _editText(segment);
-                                if (action == 'name' && participant != null) {
-                                  _editName(participant);
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                const PopupMenuItem(value: 'text', child: Text('Edit text')),
-                                if (participant != null)
-                                  const PopupMenuItem(value: 'name', child: Text('Edit speaker name')),
-                              ],
-                            ),
-                          );
-                        },
+        IconButton(
+          tooltip: 'Delete session and audio',
+          onPressed: _delete,
+          icon: const Icon(Icons.delete_outline),
+        ),
+      ],
+    ),
+    body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _loadError != null
+        ? Center(child: Text('Could not load transcript: $_loadError'))
+        : _segments.isEmpty
+        ? const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Text(
+                'No transcript lines are saved for this session yet. Finish audio uploads, then transcribe it on the host.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF66736C), height: 1.5),
+              ),
+            ),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            itemCount: _segments.length,
+            itemBuilder: (context, index) {
+              final segment = _segments[index];
+              final participant = _participant(segment.participantId);
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_speakerName(segment.participantId)),
+                subtitle: Text(
+                  '${_time(segment.startMs)}  ${segment.text}',
+                  style: const TextStyle(height: 1.5),
+                ),
+                trailing: PopupMenuButton<String>(
+                  tooltip: 'Edit transcript',
+                  onSelected: (action) {
+                    if (action == 'text') _editText(segment);
+                    if (action == 'name' && participant != null) {
+                      _editName(participant);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'text',
+                      child: Text('Edit text'),
+                    ),
+                    if (participant != null)
+                      const PopupMenuItem(
+                        value: 'name',
+                        child: Text('Edit speaker name'),
                       ),
-      );
+                  ],
+                ),
+              );
+            },
+          ),
+  );
 
   LocalParticipant? _participant(String id) {
     for (final participant in _participants) {
@@ -1343,7 +1487,8 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('Save text'),
           ),
         ],
@@ -1373,7 +1518,8 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('Save name'),
           ),
         ],
@@ -1390,22 +1536,29 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
       await _load();
     } on ArgumentError catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Name not saved: $error')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Name not saved: $error')));
       }
     }
   }
 
   Future<void> _share() async {
-    final markdown = StringBuffer('# Discussion with ${widget.session.hostName}\n\n');
+    final markdown = StringBuffer(
+      '# Discussion with ${widget.session.hostName}\n\n',
+    );
     for (final segment in _segments) {
-      markdown.writeln('- **${_time(segment.startMs)} ${_speakerName(segment.participantId)}:** ${segment.text}');
+      markdown.writeln(
+        '- **${_time(segment.startMs)} ${_speakerName(segment.participantId)}:** ${segment.text}',
+      );
     }
-    await SharePlus.instance.share(ShareParams(
-      text: markdown.toString(),
-      title: 'Discussion transcript',
-      subject: 'Discussion transcript',
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        text: markdown.toString(),
+        title: 'Discussion transcript',
+        subject: 'Discussion transcript',
+      ),
+    );
   }
 
   Future<void> _delete() async {
@@ -1413,7 +1566,9 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete this session?'),
-        content: const Text('This removes the transcript and all audio saved for this session.'),
+        content: const Text(
+          'This removes the transcript and all audio saved for this session.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -1435,8 +1590,9 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
       if (mounted) Navigator.of(context).pop(true);
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Session was not deleted: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Session was not deleted: $error')),
+        );
       }
     }
   }

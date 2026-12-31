@@ -28,8 +28,8 @@ class TranscriptProcessor {
     required LocalStore store,
     required AsrEngine engine,
     this.sampleRate = 16000,
-  })  : _store = store,
-        _engine = engine;
+  }) : _store = store,
+       _engine = engine;
 
   final LocalStore _store;
   final AsrEngine _engine;
@@ -44,7 +44,9 @@ class TranscriptProcessor {
   Future<void> processSession(String sessionId) async {
     if (_closed) throw StateError('Transcript processor is closed.');
     if (_processingSessions.isNotEmpty) {
-      throw StateError('Another transcript session is already being processed.');
+      throw StateError(
+        'Another transcript session is already being processed.',
+      );
     }
     if (!_processingSessions.add(sessionId)) {
       throw StateError('This session is already being processed.');
@@ -59,8 +61,14 @@ class TranscriptProcessor {
         throw StateError('Session has not recorded a start time.');
       }
       final chunks = await _store.chunksForSession(sessionId);
-      if (chunks.isEmpty) throw StateError('Session has no audio chunks to transcribe.');
-      final attribution = await _assignOwners(chunks);
+      if (chunks.isEmpty)
+        throw StateError('Session has no audio chunks to transcribe.');
+      final singleSpeaker =
+          chunks.map((chunk) => chunk.participantId).toSet().length == 1;
+      // A single microphone has no competing speaker tracks to suppress.
+      final attribution = singleSpeaker
+          ? const SpeakerFrameAttribution(owners: {}, offsetFrames: {})
+          : await _assignOwners(chunks);
 
       var completed = await _store.processedChunkCount(sessionId, engineId);
       await _store.setProcessingProgress(
@@ -85,23 +93,32 @@ class TranscriptProcessor {
           final bytes = await File(chunk.path).readAsBytes();
           if (bytes.length != chunk.sizeBytes ||
               sha256.convert(bytes).toString() != chunk.sha256.toLowerCase()) {
-            throw const FormatException('audio chunk failed its stored checksum');
+            throw const FormatException(
+              'audio chunk failed its stored checksum',
+            );
           }
-          final samples = suppressNonOwnerFrames(
-            samples: pcm16ToFloat32(bytes),
-            chunkStartMicros: chunk.startOffsetMicros +
-                attribution.offsetMicros(chunk.participantId),
-            participantId: chunk.participantId,
-            owners: attribution.owners,
+          final samples = singleSpeaker
+              ? pcm16ToFloat32(bytes)
+              : suppressNonOwnerFrames(
+                  samples: pcm16ToFloat32(bytes),
+                  chunkStartMicros:
+                      chunk.startOffsetMicros +
+                      attribution.offsetMicros(chunk.participantId),
+                  participantId: chunk.participantId,
+                  owners: attribution.owners,
+                );
+          final result = await _engine.transcribe(
+            samples,
+            sampleRate: sampleRate,
           );
-          final result = await _engine.transcribe(samples, sampleRate: sampleRate);
           final segments = <TranscriptSegment>[];
           final text = result.text.trim();
           if (text.isNotEmpty) {
             final validTimestamps = result.timestamps
                 .where((value) => value.isFinite && value >= 0)
                 .toList(growable: false);
-            final alignedChunkStartMicros = chunk.startOffsetMicros +
+            final alignedChunkStartMicros =
+                chunk.startOffsetMicros +
                 attribution.offsetMicros(chunk.participantId);
             final chunkRelativeStartMs =
                 (alignedChunkStartMicros - startedAtMillis * 1000) ~/ 1000;
@@ -114,21 +131,25 @@ class TranscriptProcessor {
             final lastTokenMs = validTimestamps.isEmpty
                 ? samples.length * 1000 ~/ sampleRate
                 : validEndTimestamps.isNotEmpty
-                    ? (validEndTimestamps.last * 1000).round()
-                    : (validTimestamps.last * 1000).round() + 1;
+                ? (validEndTimestamps.last * 1000).round()
+                : (validTimestamps.last * 1000).round() + 1;
             final relativeStartMs = chunkRelativeStartMs + firstTokenMs;
             final startMs = relativeStartMs < 0 ? 0 : relativeStartMs;
             final calculatedEndMs = chunkRelativeStartMs + lastTokenMs;
-            final endMs = calculatedEndMs <= startMs ? startMs + 1 : calculatedEndMs;
-            segments.add(TranscriptSegment(
-              sessionId: sessionId,
-              participantId: chunk.participantId,
-              sourceSequence: chunk.sequence,
-              segmentIndex: 0,
-              startMs: startMs,
-              endMs: endMs,
-              text: text,
-            ));
+            final endMs = calculatedEndMs <= startMs
+                ? startMs + 1
+                : calculatedEndMs;
+            segments.add(
+              TranscriptSegment(
+                sessionId: sessionId,
+                participantId: chunk.participantId,
+                sourceSequence: chunk.sequence,
+                segmentIndex: 0,
+                startMs: startMs,
+                endMs: endMs,
+                text: text,
+              ),
+            );
           }
           await _store.completeChunkTranscription(
             chunk: chunk,
@@ -170,7 +191,10 @@ class TranscriptProcessor {
           sha256.convert(bytes).toString() != chunk.sha256.toLowerCase()) {
         throw const FormatException('audio chunk failed its stored checksum');
       }
-      final envelope = pcmFrameRms(pcm16ToFloat32(bytes), chunk.startOffsetMicros);
+      final envelope = pcmFrameRms(
+        pcm16ToFloat32(bytes),
+        chunk.startOffsetMicros,
+      );
       for (final entry in envelope.entries) {
         final frame = levels.putIfAbsent(entry.key, () => <String, double>{});
         final previous = frame[chunk.participantId];
@@ -183,17 +207,21 @@ class TranscriptProcessor {
   }
 
   void _emit(String sessionId, int completed, int total) {
-    _progress.add(TranscriptProcessingProgress(
-      sessionId: sessionId,
-      completedChunks: completed,
-      totalChunks: total,
-    ));
+    _progress.add(
+      TranscriptProcessingProgress(
+        sessionId: sessionId,
+        completedChunks: completed,
+        totalChunks: total,
+      ),
+    );
   }
 
   Future<void> close() async {
     if (_closed) return;
     if (_processingSessions.isNotEmpty) {
-      throw StateError('Wait for transcript processing to finish before closing.');
+      throw StateError(
+        'Wait for transcript processing to finish before closing.',
+      );
     }
     _closed = true;
     await _progress.close();
