@@ -38,3 +38,16 @@ android {
 flutter {
     source "../.."
 }
+
+def tinyAsrProjectRoot = rootProject.projectDir.parentFile
+def tinyAsrBuildTask = tasks.register("buildTinyAsrAndroid", Exec) {
+    def ndkPath = android.ndkDirectory.absolutePath
+    commandLine "bash",
+            new File(tinyAsrProjectRoot, "scripts/build_tinyasr_android.sh").absolutePath,
+            ndkPath,
+            tinyAsrProjectRoot.absolutePath
+}
+
+tasks.named("preBuild").configure {
+    dependsOn tinyAsrBuildTask
+}

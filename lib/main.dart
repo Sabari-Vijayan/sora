@@ -10,7 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'src/chunk_uploader.dart';
-import 'src/bundled_asr_model.dart';
+import 'src/tinyasr_engine.dart';
 import 'src/capture_service.dart';
 import 'src/local_network.dart';
 import 'src/local_store.dart';
@@ -816,7 +816,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
     TranscriptProcessor? processor;
     try {
       final support = await getApplicationSupportDirectory();
-      final engine = await BundledEnglishAsrModel.create(
+      final engine = await TinyAsrOfflineEngine.create(
         applicationSupportDirectory: support,
       );
       processor = TranscriptProcessor(store: store, engine: engine);

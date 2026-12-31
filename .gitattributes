@@ -1,3 +1,2 @@
-# Keep the bundled model binary in ordinary Git (it is below GitHub's 100 MiB
-# per-file limit); don't require Git LFS for a clone/build.
-models/sherpa-onnx-zipformer-en-2023-06-26/*.onnx binary
+# Compressed TinyASR model assets are ordinary Git binaries; no Git LFS needed.
+models/tinyasr/*.gz binary

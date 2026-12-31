@@ -108,9 +108,14 @@ class TranscriptProcessor {
             final firstTokenMs = validTimestamps.isEmpty
                 ? 0
                 : (validTimestamps.first * 1000).round();
+            final validEndTimestamps = result.endTimestamps
+                .where((value) => value.isFinite && value >= 0)
+                .toList(growable: false);
             final lastTokenMs = validTimestamps.isEmpty
                 ? samples.length * 1000 ~/ sampleRate
-                : (validTimestamps.last * 1000).round() + 1;
+                : validEndTimestamps.isNotEmpty
+                    ? (validEndTimestamps.last * 1000).round()
+                    : (validTimestamps.last * 1000).round() + 1;
             final relativeStartMs = chunkRelativeStartMs + firstTokenMs;
             final startMs = relativeStartMs < 0 ? 0 : relativeStartMs;
             final calculatedEndMs = chunkRelativeStartMs + lastTokenMs;
@@ -146,7 +151,7 @@ class TranscriptProcessor {
           state: 'processing',
         );
         _emit(sessionId, completed, chunks.length);
-        // Let Flutter paint progress between synchronous sherpa decode calls.
+        // Let Flutter paint progress between synchronous native ASR calls.
         await Future<void>.delayed(Duration.zero);
       }
 

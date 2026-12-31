@@ -1,0 +1,11 @@
+[package]
+name = "conversation_capture_tinyasr"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tinyasr = { path = "../vendor/tinyasr" }
