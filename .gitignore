@@ -3,10 +3,13 @@
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 .pub-cache/
 .pub/
 build/
 coverage/
+**/target/
+android/app/src/main/jniLibs/
 
 # Per-checkout Flutter SDK pin (FVM)
 .fvm/flutter_sdk
@@ -23,6 +26,8 @@ android/app/release/
 *.jks
 *.keystore
 *.hprof
+*.apk
+*.aab
 
 # Python / Phase 0 local work
 __pycache__/
@@ -40,10 +45,18 @@ phase0/output/
 *.mp3
 *.flac
 *.ogg
+*.aac
+*.opus
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Local secrets and credentials
 .env
@@ -63,13 +76,10 @@ secrets/
 .DS_Store
 Thumbs.db
 
-# The app includes only the quantized Zipformer files explicitly listed below.
 # Keep bulky experimental models, archives, and sample audio out of Git.
 models/*
-!models/sherpa-onnx-zipformer-en-2023-06-26/
-models/sherpa-onnx-zipformer-en-2023-06-26/*
-!models/sherpa-onnx-zipformer-en-2023-06-26/README.md
-!models/sherpa-onnx-zipformer-en-2023-06-26/tokens.txt
-!models/sherpa-onnx-zipformer-en-2023-06-26/encoder-epoch-99-avg-1.int8.onnx
-!models/sherpa-onnx-zipformer-en-2023-06-26/decoder-epoch-99-avg-1.int8.onnx
-!models/sherpa-onnx-zipformer-en-2023-06-26/joiner-epoch-99-avg-1.int8.onnx
+!models/tinyasr/
+models/tinyasr/*
+!models/tinyasr/en-es-it-pt.tzf.gz
+!models/tinyasr/silero_vad.onnx.gz
+!models/tinyasr/README.md
