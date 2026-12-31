@@ -11,8 +11,10 @@ import 'package:share_plus/share_plus.dart';
 
 import 'src/chunk_uploader.dart';
 import 'src/capture_service.dart';
+import 'src/design_system.dart';
 import 'src/local_network.dart';
 import 'src/local_store.dart';
+import 'src/live_transcript_processor.dart';
 import 'src/message_protocol.dart';
 import 'src/room_client.dart';
 import 'src/room_discovery.dart';
@@ -32,24 +34,10 @@ class ConversationCaptureApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF18302C);
     return MaterialApp(
       title: 'Conversation Capture',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: ink,
-          brightness: Brightness.light,
-          surface: const Color(0xFFF3F1E9),
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF3F1E9),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF3F1E9),
-          foregroundColor: ink,
-          elevation: 0,
-        ),
-        useMaterial3: true,
-      ),
+      theme: Hearthstone.theme(),
       builder: (context, child) => StreamBuilder<CaptureStatus>(
         stream: CaptureService.instance.status,
         initialData: CaptureService.instance.current,
@@ -74,8 +62,8 @@ Widget _captureIndicator(CaptureStatus status) {
   final starting = status.phase == CapturePhase.starting;
   final stopping = status.phase == CapturePhase.stopping;
   final color = (recording || starting || stopping)
-      ? const Color(0xFFC63D32)
-      : const Color(0xFF66736C);
+      ? Hearthstone.terracotta
+      : Hearthstone.muted;
   final label = switch (status.phase) {
     CapturePhase.stopped => 'MICROPHONE OFF',
     CapturePhase.starting => 'MICROPHONE STARTING',
@@ -84,14 +72,11 @@ Widget _captureIndicator(CaptureStatus status) {
     CapturePhase.stopping => 'MICROPHONE STOPPING',
     CapturePhase.error => 'MICROPHONE ERROR',
   };
-  return Chip(
-    avatar: Icon(Icons.fiber_manual_record, size: 14, color: Colors.white),
-    label: Text(label),
-    backgroundColor: color,
-    labelStyle: const TextStyle(
-      color: Colors.white,
-      fontWeight: FontWeight.w600,
-    ),
+  return StatusPill(
+    label: label,
+    icon: Icons.fiber_manual_record,
+    color: color,
+    foreground: Colors.white,
   );
 }
 
@@ -120,79 +105,146 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Conversation Capture'),
-      actions: [
-        IconButton(
-          tooltip: 'Transcript history',
-          onPressed: _openHistory,
-          icon: const Icon(Icons.library_books_outlined),
+    body: Stack(
+      children: [
+        Positioned(
+          top: -38,
+          right: -38,
+          child: Container(
+            width: 176,
+            height: 176,
+            decoration: const BoxDecoration(
+              color: Hearthstone.sage,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        HearthstonePage(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: ListView(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: Hearthstone.cocoa,
+                        child: Icon(Icons.graphic_eq, color: Colors.white),
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'Private audio notes',
+                        style: TextStyle(
+                          color: Hearthstone.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton.filled(
+                    onPressed: _openHistory,
+                    tooltip: 'Transcript history',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Hearthstone.white,
+                      foregroundColor: Hearthstone.ink,
+                    ),
+                    icon: const Icon(Icons.history),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              const Text(
+                'Conversation\nCapture',
+                style: TextStyle(
+                  color: Hearthstone.ink,
+                  fontSize: 36,
+                  height: 1.05,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Record a solo thought or a group discussion with live, speaker-labelled transcripts.',
+                style: TextStyle(
+                  color: Hearthstone.muted,
+                  fontSize: 16,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Row(
+                children: [
+                  Icon(Icons.graphic_eq, size: 28, color: Hearthstone.cocoa),
+                  SizedBox(width: 8),
+                  Text(
+                    'Keep the conversation close',
+                    style: TextStyle(
+                      color: Hearthstone.cocoa,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  labelText: 'Your name before continuing',
+                  helperText: 'Used to label what you say in the transcript.',
+                ),
+              ),
+              const SizedBox(height: 12),
+              const PrivacyBanner(),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: _busy ? null : _joinByCode,
+                icon: const Icon(Icons.dialpad),
+                label: const Text('Enter a room code'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _busy ? null : () => _createRoom(solo: true),
+                icon: const Icon(Icons.mic),
+                label: const Text('Record solo'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _createRoom,
+                icon: const Icon(Icons.groups),
+                label: const Text('Create room'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _joinRoom,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Join a room'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: _openHistory,
+                icon: const Icon(Icons.arrow_forward),
+                label: const Text('View transcript history'),
+              ),
+            ],
+          ),
         ),
       ],
-    ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
-        children: [
-          const Icon(Icons.graphic_eq, size: 52, color: Color(0xFF18302C)),
-          const SizedBox(height: 28),
-          Text(
-            'Keep every voice in the room',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: const Color(0xFF18302C),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Record solo or together. Audio stays on the phones.',
-            style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-          ),
-          const SizedBox(height: 32),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(
-              labelText: 'Your name',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _busy ? null : () => _createRoom(solo: true),
-            icon: const Icon(Icons.mic_none),
-            label: const Text('Record solo'),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _busy ? null : _createRoom,
-            icon: const Icon(Icons.add),
-            label: const Text('Create room'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _joinRoom,
-            icon: const Icon(Icons.qr_code_scanner),
-            label: const Text('Scan host QR code'),
-          ),
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: _busy ? null : _joinByCode,
-            icon: const Icon(Icons.dialpad),
-            label: const Text('Enter a room code'),
-          ),
-          const SizedBox(height: 28),
-          const Divider(),
-          const SizedBox(height: 12),
-          const Text(
-            'Everyone in the room should join. Nearby voices may be picked up. '
-            'Recording starts only after consent and the host taps Start. '
-            'Guests can leave at any time.',
-            style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-          ),
-        ],
-      ),
     ),
   );
 
@@ -560,12 +612,17 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   StreamSubscription<RoomEvent>? _events;
   StreamSubscription<TranscriptProcessingProgress>? _processingEvents;
   StreamSubscription<CaptureStatus>? _captureEvents;
+  StreamSubscription<List<TranscriptSegment>>? _liveTranscriptEvents;
+  LiveTranscriptProcessor? _liveTranscript;
   bool _processing = false;
   bool _stoppingRoom = false;
   String? _processingError;
   double _progress = 0;
   Future<List<LocalSession>>? _sessions;
   CaptureStatus _captureStatus = CaptureService.instance.current;
+  List<TranscriptSegment> _liveSegments = const [];
+  String? _liveTranscriptError;
+  int _liveRun = 0;
 
   @override
   void initState() {
@@ -583,6 +640,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
     unawaited(_events?.cancel());
     unawaited(_processingEvents?.cancel());
     unawaited(_captureEvents?.cancel());
+    unawaited(_stopLiveTranscription());
     if (_captureStatus.phase != CapturePhase.stopped) {
       unawaited(CaptureService.instance.stop());
     }
@@ -602,6 +660,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
         (_captureStatus.phase == CapturePhase.stopped ||
             _captureStatus.phase == CapturePhase.armed ||
             _captureStatus.phase == CapturePhase.error);
+    final title = widget.room.isSolo ? 'Solo session' : 'Room lobby';
     return PopScope<void>(
       canPop: canLeaveRoom,
       onPopInvokedWithResult: (didPop, _) {
@@ -624,74 +683,145 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.room.isSolo ? 'Solo recording' : 'Room lobby'),
+        appBar: recording
+            ? null
+            : AppBar(
+                title: Text(title),
+                leading: IconButton(
+                  tooltip: 'Close',
+                  onPressed: canLeaveRoom ? () => Navigator.pop(context) : null,
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+        body: recording
+            ? _buildLiveRoom(context, guests)
+            : HearthstonePage(
+                child: ListView(
+                  children: [
+                    if (widget.room.isSolo)
+                      _buildSoloLobby()
+                    else
+                      _buildRoomLobby(guests),
+                    const SizedBox(height: 24),
+                    if (widget.room.state == RoomState.lobby)
+                      _buildLobbyActions(hasApprovedGuest),
+                    if (widget.room.state == RoomState.uploading)
+                      _buildProcessingActions(),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildSoloLobby() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const StatusPill(label: 'Mic off', icon: Icons.mic_off),
+      const SizedBox(height: 24),
+      Text(
+        widget.room.host,
+        style: const TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 30,
+          fontWeight: FontWeight.w700,
         ),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(24),
+      ),
+      const SizedBox(height: 12),
+      const Text(
+        'Record a solo thought or voice note. Every spoken word will use your name.',
+        style: TextStyle(color: Hearthstone.muted, fontSize: 16, height: 1.5),
+      ),
+      const SizedBox(height: 20),
+      const PrivacyBanner(),
+    ],
+  );
+
+  Widget _buildRoomLobby(List<RoomParticipant> guests) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const StatusPill(label: 'Mic off', icon: Icons.mic_off),
+      const SizedBox(height: 20),
+      const Text(
+        'Invite your room',
+        style: TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 8),
+      const Text(
+        'Scan the QR code or enter the room code on each phone.',
+        style: TextStyle(color: Hearthstone.muted, fontSize: 15, height: 1.45),
+      ),
+      const SizedBox(height: 20),
+      HearthstoneCard(
+        child: Column(
+          children: [
+            QrImageView(
+              data: widget.invite.toString(),
+              size: 190,
+              backgroundColor: Colors.white,
+              semanticsLabel: 'Scan to join room ${widget.room.roomCode}',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Room code',
+              style: TextStyle(color: Hearthstone.muted, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              widget.room.roomCode,
+              style: const TextStyle(
+                color: Hearthstone.cocoa,
+                fontSize: 28,
+                letterSpacing: 5,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'monospace',
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 24),
+      Text(
+        'Participants (${guests.length})',
+        style: const TextStyle(
+          color: Hearthstone.ink,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 8),
+      for (final guest in guests)
+        HearthstoneCard(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
             children: [
-              if (widget.room.isSolo) ...[
-                const Icon(
-                  Icons.graphic_eq,
-                  size: 52,
-                  color: Color(0xFF18302C),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  widget.room.host,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Record your podcast or voice notes. No Wi-Fi needed. '
-                  'All speech is labelled with your name.',
-                  style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-                ),
-                const SizedBox(height: 24),
-              ] else ...[
-                Text(
-                  'Room code',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  widget.room.roomCode,
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                    color: const Color(0xFF18302C),
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 5,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Center(
-                  child: QrImageView(
-                    data: widget.invite.toString(),
-                    size: 220,
-                    backgroundColor: Colors.white,
-                    semanticsLabel: 'Scan to join room ${widget.room.roomCode}',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Share this QR with guests on the same Wi-Fi or hotspot. '
-                  'Everyone in the room should join; nearby voices may be picked up.',
-                  style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'People here (${guests.length})',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                for (final guest in guests)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      guest.isHost ? Icons.star_outline : Icons.person_outline,
-                      color: const Color(0xFF18302C),
+              CircleAvatar(
+                backgroundColor: guest.isHost
+                    ? Hearthstone.cocoa
+                    : Hearthstone.sageContainer,
+                foregroundColor: guest.isHost
+                    ? Colors.white
+                    : Hearthstone.sageInk,
+                child: Icon(guest.isHost ? Icons.star : Icons.person),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      guest.name,
+                      style: const TextStyle(
+                        color: Hearthstone.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    title: Text(guest.name),
-                    subtitle: Text(
+                    Text(
                       guest.isHost
                           ? 'Host'
                           : !guest.connected
@@ -699,135 +829,266 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
                           : guest.approved
                           ? 'Approved'
                           : 'Waiting for approval',
-                    ),
-                    trailing: guest.isHost
-                        ? null
-                        : guest.approved
-                        ? IconButton(
-                            tooltip: 'Remove ${guest.name}',
-                            onPressed: () => widget.room.remove(guest.id),
-                            icon: const Icon(Icons.person_remove_outlined),
-                          )
-                        : IconButton(
-                            tooltip: 'Approve ${guest.name}',
-                            onPressed: () => widget.room.approve(guest.id),
-                            icon: const Icon(Icons.check_circle_outline),
-                          ),
-                  ),
-                const SizedBox(height: 16),
-              ],
-              if (widget.room.state == RoomState.lobby)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_captureStatus.phase == CapturePhase.starting)
-                      const Text('Preparing the microphone service…'),
-                    if (_captureStatus.phase == CapturePhase.stopped ||
-                        _captureStatus.phase == CapturePhase.error)
-                      OutlinedButton(
-                        onPressed: _armHostCapture,
-                        child: const Text('Prepare microphone'),
+                      style: const TextStyle(
+                        color: Hearthstone.muted,
+                        fontSize: 13,
                       ),
-                    FilledButton(
-                      onPressed:
-                          (widget.room.isSolo || hasApprovedGuest) &&
-                              _captureStatus.phase == CapturePhase.armed
-                          ? _startRoomRecording
-                          : null,
-                      child: const Text('Start recording'),
                     ),
                   ],
-                )
-              else if (recording)
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFC63D32),
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: _stopRoomRecording,
-                  child: const Text('Stop recording'),
                 ),
-              if (widget.room.state == RoomState.uploading)
-                Text(
-                  widget.room.isSolo
-                      ? 'Audio stays on this phone. Generate an offline English '
-                            'transcript, then review, edit, or share it.'
-                      : 'Audio stays on this phone. The bundled English model is provisional '
-                            'until the Phase 0 comparison is completed. Speaker separation is '
-                            'estimated from 100 ms microphone loudness frames; review the transcript.',
-                  style: TextStyle(color: Color(0xFF66736C), height: 1.4),
-                ),
-              if (widget.room.state == RoomState.uploading) ...[
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _processing ? null : _processTranscript,
-                  child: Text(
-                    _processing
-                        ? 'Transcribing…'
-                        : 'Transcribe available audio',
-                  ),
-                ),
-                if (_processing)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: LinearProgressIndicator(value: _progress),
-                  ),
-                if (_processingError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _processingError!,
-                      style: const TextStyle(color: Color(0xFFC63D32)),
-                    ),
-                  ),
-                if (widget.room.localStore != null)
-                  FutureBuilder<List<LocalSession>>(
-                    future: _sessions,
-                    builder: (context, snapshot) {
-                      final matches =
-                          snapshot.data
-                              ?.where(
-                                (session) =>
-                                    session.id == widget.room.sessionId,
-                              )
-                              .toList() ??
-                          const <LocalSession>[];
-                      if (matches.isEmpty || matches.first.state != 'done') {
-                        return const SizedBox.shrink();
-                      }
-                      final current = matches.first;
-                      return TextButton(
-                        onPressed: () => _viewTranscript(current),
-                        child: const Text('Open transcript'),
-                      );
-                    },
-                  ),
-              ],
-              if (recording)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!_captureStatus.microphoneOn)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text(
-                            'The room has started, but this phone microphone is not active.',
-                            style: TextStyle(
-                              color: Color(0xFFC63D32),
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                    ],
+              ),
+              if (!guest.isHost)
+                IconButton(
+                  tooltip: guest.approved
+                      ? 'Remove ${guest.name}'
+                      : 'Approve ${guest.name}',
+                  onPressed: () => guest.approved
+                      ? widget.room.remove(guest.id)
+                      : widget.room.approve(guest.id),
+                  icon: Icon(
+                    guest.approved
+                        ? Icons.person_remove_outlined
+                        : Icons.check_circle_outline,
+                    color: guest.approved
+                        ? Hearthstone.terracotta
+                        : Hearthstone.sage,
                   ),
                 ),
             ],
           ),
         ),
+    ],
+  );
+
+  Widget _buildLobbyActions(bool hasApprovedGuest) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_captureStatus.phase == CapturePhase.starting)
+        const HearthstoneCard(
+          color: Hearthstone.surfaceLow,
+          child: Text('Preparing the microphone…'),
+        ),
+      if (_captureStatus.phase == CapturePhase.stopped ||
+          _captureStatus.phase == CapturePhase.error)
+        OutlinedButton.icon(
+          onPressed: _armHostCapture,
+          icon: const Icon(Icons.mic_none),
+          label: const Text('Prepare microphone'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+            shape: const StadiumBorder(),
+          ),
+        ),
+      const SizedBox(height: 10),
+      FilledButton.icon(
+        onPressed:
+            (widget.room.isSolo || hasApprovedGuest) &&
+                _captureStatus.phase == CapturePhase.armed
+            ? _startRoomRecording
+            : null,
+        icon: const Icon(Icons.play_arrow),
+        label: const Text('Start recording'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(56),
+          shape: const StadiumBorder(),
+        ),
       ),
-    );
+    ],
+  );
+
+  Widget _buildLiveRoom(
+    BuildContext context,
+    List<RoomParticipant> guests,
+  ) => Column(
+    children: [
+      RecordingHeader(
+        title: widget.room.isSolo ? 'Solo session' : widget.room.host,
+        duration: _captureStatus.microphoneOn ? 'LIVE' : 'STARTING',
+        microphoneOn: _captureStatus.microphoneOn,
+        subtitle: widget.room.isSolo
+            ? 'Private audio note'
+            : '${guests.length} people in this room',
+      ),
+      Expanded(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Live transcript',
+                  style: TextStyle(
+                    color: Hearthstone.ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  widget.room.isSolo
+                      ? 'Listening'
+                      : '${guests.length} speakers',
+                  style: const TextStyle(
+                    color: Hearthstone.muted,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_liveSegments.isEmpty)
+              HearthstoneCard(
+                color: Hearthstone.surfaceLow,
+                child: Row(
+                  children: [
+                    const Icon(Icons.graphic_eq, color: Hearthstone.sage),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _liveTranscriptError != null
+                            ? 'Live transcript is temporarily unavailable. Audio recording continues safely.'
+                            : _captureStatus.microphoneOn
+                            ? 'Listening for voices. The first words will appear after the next audio passage is ready.'
+                            : 'Starting your private recording…',
+                        style: const TextStyle(
+                          color: Hearthstone.muted,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (final segment in _liveSegments.reversed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TranscriptBlock(
+                    speaker: _liveSpeakerName(segment.participantId, guests),
+                    time: _timeLabel(segment.startMs),
+                    text: segment.text,
+                    color: Hearthstone.speakerOneContainer,
+                    speakerColor: Hearthstone.speakerOne,
+                    emphasized: segment == _liveSegments.last,
+                  ),
+                ),
+            if (!widget.room.isSolo) ...[
+              const SizedBox(height: 16),
+              for (final guest in guests.where((item) => !item.isHost))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TranscriptBlock(
+                    speaker: guest.name,
+                    time: 'LIVE',
+                    text: guest.micOn
+                        ? 'Speaking now…'
+                        : 'Connected and listening',
+                    color: Hearthstone.speakerFourContainer,
+                    speakerColor: Hearthstone.speakerFour,
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      Container(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        decoration: const BoxDecoration(
+          color: Hearthstone.white,
+          border: Border(top: BorderSide(color: Hearthstone.outline)),
+        ),
+        child: Column(
+          children: [
+            const AudioActivity(),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _stopRoomRecording,
+                icon: const Icon(Icons.stop),
+                label: const Text('Stop recording'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Hearthstone.terracotta,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(56),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildProcessingActions() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text(
+        'Your recording is ready to become a transcript.',
+        style: TextStyle(color: Hearthstone.muted, height: 1.45),
+      ),
+      const SizedBox(height: 14),
+      FilledButton.icon(
+        onPressed: _processing ? null : _processTranscript,
+        icon: const Icon(Icons.auto_awesome),
+        label: Text(
+          _processing ? 'Preparing transcript…' : 'Prepare transcript',
+        ),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(56),
+          shape: const StadiumBorder(),
+        ),
+      ),
+      if (_processing) ...[
+        const SizedBox(height: 14),
+        LinearProgressIndicator(
+          value: _progress,
+          color: Hearthstone.cocoa,
+          backgroundColor: Hearthstone.surfaceHigh,
+        ),
+      ],
+      if (_processingError != null) ...[
+        const SizedBox(height: 10),
+        Text(
+          _processingError!,
+          style: const TextStyle(color: Hearthstone.terracotta),
+        ),
+      ],
+      if (widget.room.localStore != null)
+        FutureBuilder<List<LocalSession>>(
+          future: _sessions,
+          builder: (context, snapshot) {
+            final matches =
+                snapshot.data
+                    ?.where((session) => session.id == widget.room.sessionId)
+                    .toList() ??
+                const <LocalSession>[];
+            if (matches.isEmpty || matches.first.state != 'done') {
+              return const SizedBox.shrink();
+            }
+            return TextButton.icon(
+              onPressed: () => _viewTranscript(matches.first),
+              icon: const Icon(Icons.menu_book),
+              label: const Text('Open transcript'),
+            );
+          },
+        ),
+    ],
+  );
+
+  String _liveSpeakerName(String participantId, List<RoomParticipant> guests) {
+    if (participantId == 'host') return widget.room.host;
+    for (final guest in guests) {
+      if (guest.id == participantId) return guest.name;
+    }
+    return 'Speaker';
+  }
+
+  String _timeLabel(int milliseconds) {
+    final duration = Duration(milliseconds: milliseconds);
+    return '${duration.inMinutes.toString().padLeft(2, '0')}:'
+        '${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
   }
 
   Future<void> _startRoomRecording() async {
@@ -844,6 +1105,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
           uploadToken: 'host-local-capture',
           hostClockOffsetMicros: 0,
         );
+        unawaited(_startLiveTranscription());
       } on Object {
         await widget.room.stop();
         rethrow;
@@ -889,6 +1151,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       // Always tell the room to stop, even if a local flush reports an error.
       // This prevents guests continuing to record after the host's stop action.
       await widget.room.stop();
+      await _stopLiveTranscription();
       if (stopError != null) throw stopError;
       if (mounted) setState(() {});
     } on Object catch (error) {
@@ -910,6 +1173,50 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
         !_stoppingRoom) {
       unawaited(_stopRoomRecording());
     }
+  }
+
+  Future<void> _startLiveTranscription() async {
+    final store = widget.room.localStore;
+    if (store == null || _liveTranscript != null) return;
+    final run = ++_liveRun;
+    try {
+      final support = await getApplicationSupportDirectory();
+      final engine = await TinyAsrOfflineEngine.create(
+        applicationSupportDirectory: support,
+      );
+      if (!mounted ||
+          run != _liveRun ||
+          widget.room.state != RoomState.recording) {
+        await engine.close();
+        return;
+      }
+      final processor = LiveTranscriptProcessor(store: store, engine: engine);
+      _liveTranscript = processor;
+      _liveTranscriptEvents = processor.updates.listen(
+        (segments) {
+          if (mounted) setState(() => _liveSegments = segments);
+        },
+        onError: (Object error, StackTrace _) {
+          if (mounted) setState(() => _liveTranscriptError = error.toString());
+        },
+      );
+      await processor.start(widget.room.sessionId);
+    } on Object catch (error) {
+      await _liveTranscriptEvents?.cancel();
+      _liveTranscriptEvents = null;
+      await _liveTranscript?.close();
+      _liveTranscript = null;
+      if (mounted) setState(() => _liveTranscriptError = error.toString());
+    }
+  }
+
+  Future<void> _stopLiveTranscription() async {
+    _liveRun++;
+    await _liveTranscriptEvents?.cancel();
+    _liveTranscriptEvents = null;
+    final processor = _liveTranscript;
+    _liveTranscript = null;
+    if (processor != null) await processor.close();
   }
 
   Future<void> _processTranscript() async {
@@ -982,10 +1289,15 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
   StreamSubscription<RoomMessage>? _messages;
   StreamSubscription<GuestRoomState>? _roomStates;
   StreamSubscription<CaptureStatus>? _captureEvents;
+  StreamSubscription<List<TranscriptSegment>>? _liveTranscriptEvents;
+  LiveTranscriptProcessor? _liveTranscript;
   late final ChunkUploader _uploader;
   Future<void> _roomEventQueue = Future<void>.value();
   CaptureStatus _captureStatus = CaptureService.instance.current;
   String? _uploadMessage;
+  String? _liveTranscriptError;
+  List<TranscriptSegment> _liveSegments = const [];
+  int _liveRun = 0;
   bool _startHandled = false;
 
   @override
@@ -1078,12 +1390,14 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
           uploadToken: token,
           hostClockOffsetMicros: hostClockOffsetMicros,
         );
+        unawaited(_startLiveTranscription());
       } on Object {
         _startHandled = false;
         rethrow;
       }
     } else if (message.type == 'stop') {
       await CaptureService.instance.stop();
+      await _stopLiveTranscription();
       _startHandled = false;
       await widget.store.setSessionState(widget.guest.sessionId, 'uploading');
       await _uploadPendingChunks();
@@ -1115,6 +1429,53 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
         connected: false,
       );
     }
+    await _stopLiveTranscription();
+  }
+
+  Future<void> _startLiveTranscription() async {
+    if (_liveTranscript != null) return;
+    final run = ++_liveRun;
+    try {
+      final support = await getApplicationSupportDirectory();
+      final engine = await TinyAsrOfflineEngine.create(
+        applicationSupportDirectory: support,
+      );
+      if (!mounted ||
+          run != _liveRun ||
+          widget.guest.state != GuestRoomState.recording) {
+        await engine.close();
+        return;
+      }
+      final processor = LiveTranscriptProcessor(
+        store: widget.store,
+        engine: engine,
+      );
+      _liveTranscript = processor;
+      _liveTranscriptEvents = processor.updates.listen(
+        (segments) {
+          if (mounted) setState(() => _liveSegments = segments);
+        },
+        onError: (Object error, StackTrace _) {
+          if (mounted) setState(() => _liveTranscriptError = error.toString());
+        },
+      );
+      await processor.start(widget.guest.sessionId);
+    } on Object catch (error) {
+      await _liveTranscriptEvents?.cancel();
+      _liveTranscriptEvents = null;
+      await _liveTranscript?.close();
+      _liveTranscript = null;
+      if (mounted) setState(() => _liveTranscriptError = error.toString());
+    }
+  }
+
+  Future<void> _stopLiveTranscription() async {
+    _liveRun++;
+    await _liveTranscriptEvents?.cancel();
+    _liveTranscriptEvents = null;
+    final processor = _liveTranscript;
+    _liveTranscript = null;
+    if (processor != null) await processor.close();
   }
 
   @override
@@ -1122,6 +1483,7 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
     unawaited(_messages?.cancel());
     unawaited(_roomStates?.cancel());
     unawaited(_captureEvents?.cancel());
+    unawaited(_stopLiveTranscription());
     _uploader.close();
     super.dispose();
   }
@@ -1194,50 +1556,190 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
     final captureCanPop =
         _captureStatus.phase == CapturePhase.stopped ||
         _captureStatus.phase == CapturePhase.error;
+    final recording = widget.guest.state == GuestRoomState.recording;
     return PopScope<void>(
       canPop: captureCanPop,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !captureCanPop) unawaited(_leaveRoom());
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Guest room'),
-          leading: IconButton(
-            tooltip: 'Leave room',
-            onPressed: _leaveRoom,
-            icon: const Icon(Icons.close),
-          ),
-        ),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 24),
-                Text(status, style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 12),
-                const Text(
-                  'Your audio is stored on this phone and sent only to the host on '
-                  'the local room network. You can leave at any time.',
-                  style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-                ),
-                if (_uploadMessage != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_uploadMessage!, style: const TextStyle(height: 1.4)),
-                ],
-                const Spacer(),
-                OutlinedButton.icon(
+        appBar: recording
+            ? null
+            : AppBar(
+                title: const Text('Waiting room'),
+                leading: IconButton(
+                  tooltip: 'Leave room',
                   onPressed: _leaveRoom,
-                  icon: const Icon(Icons.exit_to_app),
-                  label: const Text('Leave room'),
+                  icon: const Icon(Icons.close),
                 ),
-              ],
-            ),
-          ),
-        ),
+              ),
+        body: recording
+            ? Column(
+                children: [
+                  RecordingHeader(
+                    title: widget.guest.hostName,
+                    duration: _captureStatus.microphoneOn ? 'LIVE' : 'STARTING',
+                    microphoneOn: _captureStatus.microphoneOn,
+                    subtitle: 'Room recording',
+                  ),
+                  Expanded(
+                    child: HearthstonePage(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                      child: ListView(
+                        children: [
+                          const Text(
+                            'Live transcript',
+                            style: TextStyle(
+                              color: Hearthstone.ink,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          if (_liveSegments.isEmpty)
+                            HearthstoneCard(
+                              color: Hearthstone.surfaceLow,
+                              child: Text(
+                                _liveTranscriptError != null
+                                    ? 'Live transcript is temporarily unavailable. Audio recording continues safely.'
+                                    : _captureStatus.microphoneOn
+                                    ? 'Listening for voices. The first words will appear after the next audio passage is ready.'
+                                    : 'Starting your private recording…',
+                                style: const TextStyle(
+                                  color: Hearthstone.muted,
+                                  height: 1.45,
+                                ),
+                              ),
+                            )
+                          else
+                            for (final segment in _liveSegments.reversed)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: TranscriptBlock(
+                                  speaker: 'You',
+                                  time: _guestTimeLabel(segment.startMs),
+                                  text: segment.text,
+                                  color: Hearthstone.speakerOneContainer,
+                                  speakerColor: Hearthstone.speakerOne,
+                                  emphasized: segment == _liveSegments.last,
+                                ),
+                              ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : HearthstonePage(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const StatusPill(label: 'Mic off', icon: Icons.mic_off),
+                    const SizedBox(height: 28),
+                    HearthstoneCard(
+                      color: Hearthstone.cocoaContainer,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Room · Hosted by ${widget.guest.hostName}',
+                            style: const TextStyle(
+                              color: Color(0xFFFFE8DF),
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            status,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    HearthstoneCard(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.person, color: Hearthstone.cocoa),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Joined as ${widget.guest.participantId}',
+                              style: const TextStyle(
+                                color: Hearthstone.ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          StatusPill(
+                            label:
+                                widget.guest.state ==
+                                    GuestRoomState.disconnected
+                                ? 'Offline'
+                                : 'Connected',
+                            icon:
+                                widget.guest.state ==
+                                    GuestRoomState.disconnected
+                                ? Icons.cloud_off
+                                : Icons.check_circle,
+                            color:
+                                widget.guest.state ==
+                                    GuestRoomState.disconnected
+                                ? Hearthstone.terracottaContainer
+                                : Hearthstone.sageContainer,
+                            foreground:
+                                widget.guest.state ==
+                                    GuestRoomState.disconnected
+                                ? Hearthstone.terracotta
+                                : Hearthstone.sageInk,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_uploadMessage != null) ...[
+                      const SizedBox(height: 16),
+                      HearthstoneCard(
+                        color: Hearthstone.surfaceLow,
+                        child: Text(
+                          _uploadMessage!,
+                          style: const TextStyle(
+                            color: Hearthstone.muted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    const PrivacyBanner(),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _leaveRoom,
+                        icon: const Icon(Icons.exit_to_app),
+                        label: const Text('Leave room'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
+  }
+
+  String _guestTimeLabel(int milliseconds) {
+    final duration = Duration(milliseconds: milliseconds);
+    return '${duration.inMinutes.toString().padLeft(2, '0')}:'
+        '${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
   }
 }
 
@@ -1268,62 +1770,149 @@ class _SessionHistoryScreenState extends State<SessionHistoryScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Transcript history')),
-    body: FutureBuilder<List<LocalSession>>(
-      future: _sessions,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: Text('Could not load sessions: ${snapshot.error}'),
-          );
-        }
-        final sessions = snapshot.data ?? const <LocalSession>[];
-        if (sessions.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text(
-                'No saved sessions yet. Your recordings will appear here.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-              ),
-            ),
-          );
-        }
-        return ListView.separated(
-          itemCount: sessions.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final session = sessions[index];
-            return ListTile(
-              title: Text(
-                session.roomCode == 'Solo'
-                    ? 'Solo recording by ${session.hostName}'
-                    : 'Discussion with ${session.hostName}',
-              ),
-              subtitle: Text(
-                '${_dateLabel(session.createdAt)} · ${session.state}',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                final deleted = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) => TranscriptScreen(
-                      session: session,
-                      store: widget.store,
-                      sessionsDirectory: widget.sessionsDirectory,
+    body: HearthstonePage(
+      child: FutureBuilder<List<LocalSession>>(
+        future: _sessions,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(
+              child: CircularProgressIndicator(color: Hearthstone.cocoa),
+            );
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Text('Could not load sessions: ${snapshot.error}'),
+            );
+          }
+          final sessions = snapshot.data ?? const <LocalSession>[];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Transcript history',
+                    style: TextStyle(
+                      color: Hearthstone.ink,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                );
-                if (deleted == true && mounted) setState(_refresh);
-              },
-            );
-          },
-        );
-      },
+                  FilledButton.icon(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('New'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                decoration: InputDecoration(
+                  hintText: 'Search sessions',
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                  filled: true,
+                  fillColor: Hearthstone.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (sessions.isEmpty)
+                const Expanded(
+                  child: Center(
+                    child: HearthstoneCard(
+                      color: Hearthstone.surfaceLow,
+                      child: Text(
+                        'No saved sessions yet.\nYour recordings will appear here.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Hearthstone.muted, height: 1.5),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: sessions.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final session = sessions[index];
+                      final solo = session.roomCode == 'Solo';
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () async {
+                          final deleted = await Navigator.of(context)
+                              .push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => TranscriptScreen(
+                                    session: session,
+                                    store: widget.store,
+                                    sessionsDirectory: widget.sessionsDirectory,
+                                  ),
+                                ),
+                              );
+                          if (deleted == true && mounted) setState(_refresh);
+                        },
+                        child: HearthstoneCard(
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: solo
+                                    ? Hearthstone.speakerTwoContainer
+                                    : Hearthstone.sageContainer,
+                                foregroundColor: solo
+                                    ? Hearthstone.speakerTwo
+                                    : Hearthstone.sageInk,
+                                child: Icon(solo ? Icons.person : Icons.groups),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      solo
+                                          ? 'Solo recording by ${session.hostName}'
+                                          : 'Discussion with ${session.hostName}',
+                                      style: const TextStyle(
+                                        color: Hearthstone.ink,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${_dateLabel(session.createdAt)} · ${session.state}',
+                                      style: const TextStyle(
+                                        color: Hearthstone.muted,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.chevron_right,
+                                color: Hearthstone.muted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     ),
   );
 
@@ -1384,73 +1973,199 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text('Discussion with ${widget.session.hostName}'),
-      actions: [
-        IconButton(
-          tooltip: 'Share transcript as Markdown',
-          onPressed: _segments.isEmpty ? null : _share,
-          icon: const Icon(Icons.share_outlined),
-        ),
-        IconButton(
-          tooltip: 'Delete session and audio',
-          onPressed: _delete,
-          icon: const Icon(Icons.delete_outline),
-        ),
-      ],
-    ),
     body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _loadError != null
-        ? Center(child: Text('Could not load transcript: $_loadError'))
-        : _segments.isEmpty
         ? const Center(
-            child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text(
-                'No transcript lines are saved for this session yet. Finish audio uploads, then transcribe it on the host.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF66736C), height: 1.5),
-              ),
-            ),
+            child: CircularProgressIndicator(color: Hearthstone.cocoa),
           )
-        : ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            itemCount: _segments.length,
-            itemBuilder: (context, index) {
-              final segment = _segments[index];
-              final participant = _participant(segment.participantId);
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(_speakerName(segment.participantId)),
-                subtitle: Text(
-                  '${_time(segment.startMs)}  ${segment.text}',
-                  style: const TextStyle(height: 1.5),
-                ),
-                trailing: PopupMenuButton<String>(
-                  tooltip: 'Edit transcript',
-                  onSelected: (action) {
-                    if (action == 'text') _editText(segment);
-                    if (action == 'name' && participant != null) {
-                      _editName(participant);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'text',
-                      child: Text('Edit text'),
+        : HearthstonePage(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+                  decoration: const BoxDecoration(
+                    color: Hearthstone.cocoaContainer,
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(24),
                     ),
-                    if (participant != null)
-                      const PopupMenuItem(
-                        value: 'name',
-                        child: Text('Edit speaker name'),
-                      ),
-                  ],
+                  ),
+                  child: SafeArea(
+                    bottom: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            IconButton(
+                              onPressed: () => Navigator.pop(context),
+                              style: IconButton.styleFrom(
+                                backgroundColor: Hearthstone.cocoa,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.arrow_back),
+                            ),
+                            const Spacer(),
+                            FilledButton.icon(
+                              onPressed: _segments.isEmpty ? null : _share,
+                              icon: const Icon(Icons.ios_share, size: 17),
+                              label: const Text('Share'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Hearthstone.cocoa,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 40),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              onPressed: _delete,
+                              tooltip: 'Delete session',
+                              style: IconButton.styleFrom(
+                                backgroundColor: Hearthstone.cocoa,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.more_vert),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          widget.session.roomCode == 'Solo'
+                              ? 'Solo recording by ${widget.session.hostName}'
+                              : 'Discussion with ${widget.session.hostName}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 25,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${_dateLabel(widget.session.createdAt)} · Saved on device',
+                          style: const TextStyle(
+                            color: Color(0xFFFFE8DF),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              );
-            },
+                Expanded(
+                  child: _loadError != null
+                      ? Center(
+                          child: Text('Could not load transcript: $_loadError'),
+                        )
+                      : _segments.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Text(
+                              'No transcript lines are saved for this session yet. Finish processing the audio, then return here.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Hearthstone.muted,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+                          children: [
+                            TextField(
+                              decoration: InputDecoration(
+                                hintText: 'Search within transcript',
+                                prefixIcon: const Icon(Icons.search),
+                                isDense: true,
+                                filled: true,
+                                fillColor: Hearthstone.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            for (final segment in _segments)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: GestureDetector(
+                                  onLongPress: () => _showEditMenu(segment),
+                                  child: TranscriptBlock(
+                                    speaker: _speakerName(
+                                      segment.participantId,
+                                    ),
+                                    time: _time(segment.startMs),
+                                    text: segment.text,
+                                    color: _speakerBackground(
+                                      segment.participantId,
+                                    ),
+                                    speakerColor: _speakerColor(
+                                      segment.participantId,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
           ),
   );
+
+  Color _speakerColor(String id) {
+    final index = _participants.indexWhere((item) => item.id == id);
+    return switch (index % 4) {
+      1 => Hearthstone.speakerTwo,
+      2 => Hearthstone.speakerThree,
+      3 => Hearthstone.speakerFour,
+      _ => Hearthstone.speakerOne,
+    };
+  }
+
+  Color _speakerBackground(String id) {
+    final index = _participants.indexWhere((item) => item.id == id);
+    return switch (index % 4) {
+      1 => Hearthstone.speakerTwoContainer,
+      2 => Hearthstone.speakerThreeContainer,
+      3 => Hearthstone.speakerFourContainer,
+      _ => Hearthstone.speakerOneContainer,
+    };
+  }
+
+  Future<void> _showEditMenu(TranscriptSegment segment) async {
+    final participant = _participant(segment.participantId);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('Edit transcript text'),
+              onTap: () => Navigator.pop(sheetContext, 'text'),
+            ),
+            if (participant != null)
+              ListTile(
+                leading: const Icon(Icons.person),
+                title: const Text('Edit speaker name'),
+                onTap: () => Navigator.pop(sheetContext, 'name'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'text') await _editText(segment);
+    if (action == 'name' && participant != null) await _editName(participant);
+  }
 
   LocalParticipant? _participant(String id) {
     for (final participant in _participants) {
@@ -1466,6 +2181,12 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
     final minutes = duration.inMinutes.toString().padLeft(2, '0');
     final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
+  }
+
+  String _dateLabel(int milliseconds) {
+    final date = DateTime.fromMillisecondsSinceEpoch(milliseconds).toLocal();
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _editText(TranscriptSegment segment) async {

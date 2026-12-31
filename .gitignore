@@ -76,6 +76,9 @@ secrets/
 .DS_Store
 Thumbs.db
 
+# Local-only design references
+design_files/
+
 # Keep bulky experimental models, archives, and sample audio out of Git.
 models/*
 !models/tinyasr/

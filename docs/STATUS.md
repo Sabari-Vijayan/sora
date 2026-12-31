@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-31
+**Last updated:** 2027-01-01
 **State:** Feature implementation is advanced, but the app is not verified or
 release-ready.
 
@@ -25,6 +25,13 @@ release-ready.
   podcast or voice note. It uses no HTTP server or LAN discovery, preserves
   single-track audio without multi-phone suppression, and reuses local
   transcription, editing, sharing, deletion, and history. Phone validation is pending.
+- **UI design pass:** the Flutter presentation layer now follows the supplied
+  Hearthstone Audio design files for welcome, room lobby, guest waiting,
+  recording, live-transcript presentation, history, and transcript screens.
+- **Live transcript:** finalized audio chunks are now transcribed locally during
+  active solo and room recording and streamed into the live transcript view.
+  These rows are provisional; the final post-recording pass still recomputes
+  the transcript with multi-track alignment and speaker heuristics.
 
 Do not describe this as complete or claim Android behavior works until the
 automated and physical-device checks below have been performed.
@@ -45,11 +52,18 @@ Latest TinyASR-switch results:
 
 - `flutter pub get` — **passed**.
 - `flutter analyze` — **passed:** no issues found.
-- `flutter test` — **passed:** all 40 tests passed, including solo consent/start
+- `flutter test` — **passed:** all 41 tests passed, including solo consent/start
   gating, socket-free sessions, intact single-track audio, and timestamps.
 - `cargo check --manifest-path native/tinyasr/Cargo.toml` — **passed**.
 - Android Rust native builds — **passed** for arm64-v8a, armeabi-v7a, x86, and x86_64.
 - `flutter build apk --debug` — **passed:** `build/app/outputs/flutter-apk/app-debug.apk` (322 MB); contains TinyASR and both compressed model assets.
+- `flutter build apk --debug` after the Hearthstone UI pass — **passed:** fresh
+  `build/app/outputs/flutter-apk/app-debug.apk` (about 337 MB). The build
+  reused the previously checked-in ABI libraries because `cargo` is not
+  installed in the current build environment; Rust was not rebuilt in this run.
+- `flutter build apk --debug` after live transcript integration — **passed:**
+  fresh `build/app/outputs/flutter-apk/app-debug.apk`. It used the same
+  command-scoped native-artifact reuse because `cargo` remains unavailable.
 - `flutter build apk --release` — **not run after the switch**; no release APK yet.
 - `python3 -m py_compile phase0/run_experiment.py` — **passed**.
 - `phase0/.venv/bin/python phase0/run_experiment.py --help` — **passed**.
