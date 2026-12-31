@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-31
 **State:** Feature implementation is advanced, but the app is not verified or
 release-ready.
 
@@ -11,16 +11,20 @@ release-ready.
 - **Real-device acceptance:** none of the required phone checkpoints have been
   run or passed.
 - **Build/test environment:** Flutter 3.50.4 / Dart 3.14.4, JDK 17, Android
-  SDK 36, Build Tools 36.0.0, NDK 28.2.13676358, and NumPy are installed.
-- **Automated checks:** `flutter analyze` and `flutter test` pass. The release
-  APK build was interrupted by a development-session restart; no APK was
-  produced.
-- **Version control:** an initial Git commit is present; there is no earlier
-  commit history to recover.
-- **Model choice:** the bundled English Zipformer int8 profile is provisional;
-  Phase 0 has not established that it is the right model.
+  SDK 36, Build Tools 36.0.0, NDK 28.2.13676358, Rust stable, and NumPy are
+  available.
+- **Automated checks:** TinyASR integration passes Flutter analysis/tests,
+  Android native cross-builds, and a debug APK build.
+- **Version control:** repository cleanup, TinyASR migration, and solo recording
+  are recorded as separate local commits; pushing is handled manually.
+- **Model choice:** TinyASR's English-capable INT4 profile is now selected for
+  the app; its accuracy on discussion-room audio has not been validated.
 - **Runtime design:** Android-only, local network and on-device storage/inference;
   no cloud, account, or analytics integration.
+- **Solo recording:** the welcome screen offers Record solo for a single-device
+  podcast or voice note. It uses no HTTP server or LAN discovery, preserves
+  single-track audio without multi-phone suppression, and reuses local
+  transcription, editing, sharing, deletion, and history. Phone validation is pending.
 
 Do not describe this as complete or claim Android behavior works until the
 automated and physical-device checks below have been performed.
@@ -29,20 +33,24 @@ automated and physical-device checks below have been performed.
 
 | Phase | Implemented in code | Still outstanding |
 |---|---|---|
-| **0 — Prove the idea** | `phase0/run_experiment.py` and its instructions provide a local multi-track alignment, bleed-suppression, ASR comparison harness. | Record the consented 3-speaker-phone + center-phone discussion; run two or three local English models; compare errors; choose or reject the provisional model. No input recordings/results exist yet. |
-| **1 — Single phone** | 16 kHz mono PCM16 capture in durable 30-second chunks; microphone foreground-service lifecycle; arm with mic off, then start only after consent and host start; visible app-wide status and ongoing notification; local sherpa-onnx interface/model bundle. | Verify permission/service behavior on physical Android; 30-minute locked-screen capture; measure inference speed, memory, battery, and heat. |
+| **0 — Prove the idea** | `phase0/run_experiment.py` and its instructions provide a local multi-track alignment, bleed-suppression, ASR comparison harness. | Record the consented 3-speaker-phone + center-phone discussion; compare TinyASR transcripts against the center-phone baseline. No input recordings/results exist yet. |
+| **1 — Single phone** | 16 kHz mono PCM16 capture in durable 30-second chunks; microphone foreground-service lifecycle; arm with mic off, then start only after consent and host start; visible app-wide status and ongoing notification; TinyASR Rust/Android FFI integration and English-capable bundled model are implemented in source. | Build and install the TinyASR-enabled APK; verify native library loading, permissions/service behavior on physical Android; 30-minute locked-screen capture; measure inference speed, memory, battery, and heat. |
 | **2 — Room** | Host room server; QR invitation with a random invitation token; typed-code LAN UDP discovery (port 43187); consent, pending join/host approval, remove/leave, late approval, room start/stop/status, ping-based clock offset. | Verify QR and broadcast discovery on real Wi-Fi/hotspots with mobile data off; check Android broadcast/foreground-service restrictions and late joins across phones. |
 | **3 — Audio pipeline** | Authenticated/idempotent chunk transfer with retry/resume; local persistence; final chunk flush; host-time alignment from pings plus up-to-500 ms 100 ms-envelope refinement; provisional 100 ms loudness speaker attribution/suppression; resumable local transcription, progress, and ASR timestamps. | Test disconnect/recovery and data retention on phones; validate alignment and bleed thresholds with Phase 0 recordings; check speaker labels/timestamps against known audio. These audio heuristics are not empirically tuned. |
-| **4 — Finish/release** | Transcript view, text/name editing, Markdown sharing, session/audio deletion; Android Gradle configuration and Gradle wrapper files. | Complete an APK build and install; provision a private release signing key; run clean-install and non-technical organiser checks. No APK has been produced. |
+| **4 — Finish/release** | Transcript view, text/name editing, Markdown sharing, session/audio deletion; Android Gradle configuration and Gradle wrapper files. | Complete a TinyASR-enabled APK build and install; provision a private release signing key; run clean-install and non-technical organiser checks. |
 
 ## Automated checks and environment results
 
-Latest results:
+Latest TinyASR-switch results:
 
 - `flutter pub get` — **passed**.
 - `flutter analyze` — **passed:** no issues found.
-- `flutter test` — **passed:** all tests passed.
-- `flutter build apk --release` — **incomplete:** interrupted when the development session restarted; no build result or APK.
+- `flutter test` — **passed:** all 40 tests passed, including solo consent/start
+  gating, socket-free sessions, intact single-track audio, and timestamps.
+- `cargo check --manifest-path native/tinyasr/Cargo.toml` — **passed**.
+- Android Rust native builds — **passed** for arm64-v8a, armeabi-v7a, x86, and x86_64.
+- `flutter build apk --debug` — **passed:** `build/app/outputs/flutter-apk/app-debug.apk` (322 MB); contains TinyASR and both compressed model assets.
+- `flutter build apk --release` — **not run after the switch**; no release APK yet.
 - `python3 -m py_compile phase0/run_experiment.py` — **passed**.
 - `phase0/.venv/bin/python phase0/run_experiment.py --help` — **passed**.
 - Android manifest XML parse — **passed**.
@@ -79,6 +87,8 @@ checkpoints.
 - `lib/main.dart` — room, consent, capture-state, and transcript UI.
 - `lib/src/capture_service.dart`, `lib/src/capture_task_handler.dart` — Android
   foreground capture lifecycle.
+- `lib/src/tinyasr_engine.dart`, `native/tinyasr/src/lib.rs` — TinyASR Dart FFI
+  adapter and Android Rust bridge.
 - `lib/src/room_server.dart`, `lib/src/room_client.dart`,
   `lib/src/room_discovery.dart` — local room protocol/discovery.
 - `lib/src/time_alignment.dart`, `lib/src/audio_attribution.dart`,

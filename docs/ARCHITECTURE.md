@@ -3,6 +3,12 @@
 ## Roles
 One APK, two roles. The **host phone is the server**. Phones share a Wi-Fi network or the host's hotspot.
 
+**Record solo** uses the same local session/capture lifecycle with one host
+participant, but creates neither an HTTP server nor LAN discovery. The user
+consents and explicitly starts recording. Solo sessions use `Solo` as their
+stored room-code label for history; no invitation is shown. Single-track
+transcription skips cross-track alignment and bleed suppression.
+
 ## Components
 | Part | Approach |
 |---|---|
@@ -12,7 +18,7 @@ One APK, two roles. The **host phone is the server**. Phones share a Wi-Fi netwo
 | Server | `dart:io` HTTP + WebSocket on the host |
 | Discovery | LAN UDP broadcast on port 43187 maps a typed room code to its host; QR is the fallback |
 | QR | Contains host IP, port, room code, random join token |
-| ASR | `sherpa_onnx`, on the host, model bundled in the APK |
+| ASR | TinyASR Rust library via a local Android FFI bridge; English-capable model and Silero VAD bundled in the APK |
 | Storage | Local database for metadata, files for audio |
 
 Discovery may fail on hotspots or restricted networks. QR must work without it.

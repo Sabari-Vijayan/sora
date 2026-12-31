@@ -2,9 +2,9 @@
 
 ## Phase 0: prove the idea (laptop script, not the app)
 - [ ] Record one English discussion on 3 phones, plus 1 phone in the middle of the table
-- [ ] Align tracks, remove bleed, transcribe with 2 or 3 sherpa-onnx English models
+- [ ] Align tracks, remove bleed, and transcribe with the currently selected local TinyASR English model
 - [ ] Compare with the single-phone transcript: wrong words, wrong speaker labels
-- **CHECKPOINT:** multi-phone must be clearly better. Pick the model.
+- **CHECKPOINT:** multi-phone must be clearly better. Keep or revisit the provisional model choice.
 
 ## Phase 1: single phone
 - [ ] Flutter project, record to 30 s chunks with screen locked (foreground service)

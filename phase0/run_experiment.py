@@ -2,7 +2,7 @@
 """Run the Phase 0 local recording experiment.
 
 Only standard-library modules and numpy are used here. ASR is an explicit
-external command so the installed sherpa-onnx release controls its own API.
+external command, allowing the experiment to use a locally installed engine.
 """
 
 from __future__ import annotations

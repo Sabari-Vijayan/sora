@@ -34,7 +34,7 @@ use a recording made without consent.
 - Python 3.10+
 - `numpy`
 - `ffmpeg` and `ffprobe` on `PATH`
-- two or three locally downloaded English sherpa-onnx models
+- one locally available TinyASR English-capable model and an ASR adapter
 
 Install the only Python dependency in a virtual environment:
 
@@ -44,26 +44,24 @@ python3 -m venv .venv
 python -m pip install numpy
 ```
 
-The ASR command is intentionally supplied by the caller. sherpa-onnx has
-several model families and its command-line arguments differ between releases;
-the command must be tested against the installed release and model. It must
+The ASR command is intentionally supplied by the caller so the experiment
+remains usable with an independently tested local TinyASR adapter. It must
 accept `{wav}` and `{model}` substitutions and print the transcript to stdout.
-For example, point it at a small local wrapper around the exact sherpa-onnx
-release installed on the laptop:
+The app's Rust FFI bridge is Android-specific; the laptop experiment needs a
+small local runner built against the same pinned TinyASR source and model.
 
 ```bash
 python run_experiment.py \
   --input input \
   --output output \
-  --model small=/absolute/path/to/small-model \
-  --model medium=/absolute/path/to/medium-model \
-  --asr-command 'python /absolute/path/to/my_sherpa_runner.py --model {model} --wav {wav}'
+  --model tinyasr=/absolute/path/to/tinyasr-model \
+  --asr-command 'python /absolute/path/to/my_tinyasr_runner.py --model {model} --wav {wav}'
 ```
 
-`my_sherpa_runner.py` should use the documented `sherpa_onnx.OfflineRecognizer`
-API for the installed version, create one stream per WAV, decode it, and print
-only the resulting text. Keeping that adapter outside this harness avoids
-silently assuming an API for a particular sherpa-onnx release.
+`my_tinyasr_runner.py` should create a full-context transcription, feed the
+16 kHz mono WAV samples, finish the input, and print the resulting words in
+order. Keeping this adapter outside the harness avoids coupling the experiment
+to a particular command-line wrapper.
 
 ## Run
 
@@ -71,9 +69,8 @@ silently assuming an API for a particular sherpa-onnx release.
 python phase0/run_experiment.py \
   --input phase0/input \
   --output phase0/output \
-  --model model-a=/models/english-a \
-  --model model-b=/models/english-b \
-  --asr-command 'python /models/run_sherpa.py --model {model} --wav {wav}'
+  --model tinyasr=/models/en-es-it-pt.tzf \
+  --asr-command 'python /models/run_tinyasr.py --model {model} --wav {wav}'
 ```
 
 The script will:

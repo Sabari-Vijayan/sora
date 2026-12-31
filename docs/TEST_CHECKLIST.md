@@ -1,9 +1,21 @@
 # Validation checklist
 
 The implementation is not considered release-ready until the checks below are
-completed. Flutter analysis and unit/widget tests pass in the current
-environment. A release APK build was interrupted by a development-session
-restart before returning a result. No real-phone behavior has been verified.
+completed. TinyASR integration passes `flutter analyze`, `flutter test`, Android
+native cross-builds, and a debug APK build. No real-phone behavior has been
+verified; the release APK has not been built.
+
+## Single-device recording
+
+- [ ] With Wi-Fi and mobile data off, enter a name and select **Record solo**.
+- [ ] Cancel consent: no recording starts. Accept: microphone stays off until
+  **Start recording** is tapped.
+- [ ] Record English speech, lock the screen, and verify the recording
+  notification stays visible. Stop and confirm the final audio is retained.
+- [ ] Transcribe, check timestamps and the single speaker name, edit/share,
+  reopen from history, and delete the session.
+- [ ] Confirm a normal multi-phone room still requires an approved guest to
+  enable Start recording.
 
 ## Automated checks
 
@@ -28,9 +40,9 @@ audio pipeline.
 
 - [ ] **Phase 0 evidence:** obtain consent and record an English discussion on
   three participant phones plus one center/table phone. Run the experiment
-  with two or three local sherpa-onnx models; inspect/listen to outputs, count
-  wrong words and speaker labels against the center-phone baseline, and choose
-  a model only if the multi-phone result is clearly better.
+  with the selected local TinyASR English model; inspect/listen to outputs,
+  count wrong words and speaker labels against the center-phone baseline, and
+  keep the multi-phone approach only if it is clearly better.
 - [ ] **Android foreground capture:** on supported physical Android versions,
   confirm notification/microphone permissions, visible mic-off armed state,
   and that no audio file/chunk is created until consent and host Start. Confirm
